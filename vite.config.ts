@@ -5,9 +5,10 @@ export default defineConfig({
   base: "./",
   build: {
     rollupOptions: {
+      input: ["index.html"],
       output: {
         manualChunks: {
-          "glass-engine": ["./src/components/liquid-glass/engine.ts"],
+          "glass-engine": ["./packages/ui/liquid-glass/engine.ts"],
         },
       },
     },

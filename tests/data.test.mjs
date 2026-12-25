@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { defaults, readBackup, address } from "../src/data.ts";
+import { defaults, readBackup, address } from "../apps/desktop/data.ts";
 
 test("URLs default to HTTPS and reject unsafe schemes", () => {
   assert.equal(address("example.org"), "https://example.org/");
@@ -55,4 +55,46 @@ test("reject invalid weather coordinates and Dock settings", () => {
       readBackup(JSON.stringify({ ...defaults, ...changes })),
     );
   }
+});
+
+test("v0.2 desktop upgrades without losing links, city or Dock preferences", () => {
+  const saved = {
+    ...defaults,
+    showNav: false,
+    city: "杭州",
+    lat: 30,
+    lon: 120,
+    transparency: 68,
+  };
+  for (const k of [
+    "vertical",
+    "calendarWide",
+    "weatherWide",
+    "sunday",
+    "pinSubs",
+    "widgetGap",
+  ])
+    delete saved[k];
+  const upgraded = readBackup(JSON.stringify(saved));
+  assert.equal(upgraded.showNav, true);
+  assert.equal(upgraded.pinSubs, true);
+  assert.equal(upgraded.calendarWide, false);
+  assert.equal(upgraded.widgetGap, 16);
+  assert.equal(upgraded.city, "杭州");
+  assert.equal(upgraded.transparency, 68);
+  assert.deepEqual(upgraded.groups, saved.groups);
+  assert.deepEqual(upgraded.nav, saved.nav);
+});
+test("desktop settings round-trip and reject unsupported widget intervals", () => {
+  const settings = {
+    ...defaults,
+    showNav: false,
+    vertical: true,
+    calendarWide: true,
+    pinSubs: false,
+  };
+  assert.deepEqual(readBackup(JSON.stringify(settings)), settings);
+  assert.throws(() =>
+    readBackup(JSON.stringify({ ...settings, widgetGap: -1 })),
+  );
 });

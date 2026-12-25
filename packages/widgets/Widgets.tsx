@@ -1,6 +1,9 @@
+import { Ledger, useLedgerDay } from "./Subscriptions";
+import { useContext, type ReactNode } from "react";
+import { iso } from "../storage/subscriptions";
 import { useState, useEffect, useRef } from "react";
 import {
-  CalendarDays,
+  MapPin,
   ChevronLeft,
   ChevronRight,
   CloudSun,
@@ -13,48 +16,130 @@ import {
   LocateFixed,
   RefreshCw,
 } from "lucide-react";
-import type { Config, Patch } from "./data";
+import type { Config, Patch } from "../../apps/desktop/data";
 
-function Calendar({ now }: { now: Date }) {
+function Calendar({
+  now,
+  d,
+  open,
+  set,
+}: {
+  now: Date;
+  d: Config;
+  open: string;
+  set: (key: string) => void;
+}) {
   const [offset, move] = useState(0);
+  const [selected, pick] = useState<number>();
   const date = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const { open: launch, calendar } = useContext(Ledger);
+  const schedule = useLedgerDay(date);
   const days = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  const weekday = d.sunday ? "日一二三四五六" : "一二三四五六日";
+  const start = (date.getDay() + (d.sunday ? 0 : 6)) % 7;
+  const focus = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    selected ?? (offset ? 1 : now.getDate()),
+  );
+  function change(n: number) {
+    move(n);
+    pick(undefined);
+    set("");
+  }
   return (
-    <section className="popup">
-      <div className="row">
-        <button aria-label="上个月" onClick={() => move(offset - 1)}>
-          <ChevronLeft />
-        </button>
-        <b>
-          {date.getFullYear()}年{date.getMonth() + 1}月
-        </b>
-        <button aria-label="下个月" onClick={() => move(offset + 1)}>
-          <ChevronRight />
-        </button>
+    <section
+      className={"calendar tile " + (d.calendarWide ? "wide" : "")}
+      aria-label="日历"
+    >
+      {d.calendarWide && (
+        <div className="day-summary">
+          星期{"日一二三四五六"[focus.getDay()]}
+          <strong>{focus.getDate()}</strong>
+          {focus.getFullYear()}年{focus.getMonth() + 1}月
+        </div>
+      )}
+      <div className="grid-month">
+        <div className="month-head">
+          <button aria-label="回到今天" onClick={() => change(0)}>
+            {offset ? date.getFullYear() + "年" : ""}
+            {date.getMonth() + 1}月
+          </button>
+          <button aria-label="上个月" onClick={() => change(offset - 1)}>
+            <ChevronLeft size={14} />
+          </button>
+          <button aria-label="下个月" onClick={() => change(offset + 1)}>
+            <ChevronRight size={14} />
+          </button>
+        </div>
+        <div
+          className="month"
+          style={{
+            gridTemplateRows:
+              "repeat(" + (1 + Math.ceil((start + days) / 7)) + ",1fr)",
+          }}
+        >
+          {[...weekday].map((day) => (
+            <b key={day}>{day}</b>
+          ))}
+          {Array.from({ length: days }, (_, i) => (
+            <button
+              key={i}
+              style={{ gridColumnStart: i === 0 ? start + 1 : undefined }}
+              className={
+                [0, 6].includes((date.getDay() + i) % 7) ? "weekend" : ""
+              }
+              aria-current={
+                !offset && now.getDate() === i + 1 ? "date" : undefined
+              }
+              data-billing={schedule[i] || undefined}
+              aria-pressed={
+                selected === i + 1 && (d.calendarWide || open === "date")
+              }
+              onClick={() => {
+                const clear =
+                  selected === i + 1 && (d.calendarWide || open === "date");
+                if (calendar && schedule[i]) {
+                  const day = new Date(
+                    date.getFullYear(),
+                    date.getMonth(),
+                    i + 1,
+                  );
+                  launch({
+                    page: "day",
+                    date: iso(day),
+                  });
+                  return;
+                }
+                pick(clear ? undefined : i + 1);
+                set(clear ? "" : "date");
+              }}
+            >
+              {i + 1}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="month">
-        {[..."一二三四五六日"].map((day) => (
-          <b key={day}>{day}</b>
-        ))}
-        {Array.from({ length: days }, (_, i) => (
-          <span
-            key={i}
-            style={{
-              gridColumnStart:
-                i === 0 ? ((date.getDay() + 6) % 7) + 1 : undefined,
-            }}
-            aria-current={
-              !offset && now.getDate() === i + 1 ? "date" : undefined
-            }
-          >
-            {i + 1}
-          </span>
-        ))}
-      </div>
-      <button className="today" onClick={() => move(0)}>
-        回到今天
-      </button>
+      {selected && open === "date" && !d.calendarWide && (
+        <div className="popup selected-date">
+          <b>{focus.toLocaleDateString("zh-CN", { dateStyle: "full" })}</b>
+          <button onClick={() => change(0)}>回到今天</button>
+        </div>
+      )}
     </section>
+  );
+}
+export function Clock() {
+  const [now, time] = useState(new Date());
+  useEffect(() => {
+    const id = setInterval(() => time(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <time>
+      {now.getMonth() + 1}/{now.getDate()} 周{"日一二三四五六"[now.getDay()]}　
+      {now.toTimeString().slice(0, 5)}
+    </time>
   );
 }
 type Place = {
@@ -172,6 +257,7 @@ function condition(code: number) {
 }
 type Forecast = {
   stamp: number;
+  hourly?: { time: string[]; weather_code: number[]; temperature_2m: number[] };
   current: Record<string, number>;
   daily: {
     time: string[];
@@ -206,16 +292,17 @@ function Weather({
       } catch {}
       if (old?.current && old.daily) {
         update(old);
-        if (!force && Date.now() - old.stamp < 1800000) return;
+        if (!force && old.hourly && Date.now() - old.stamp < 1800000) return;
       }
       try {
         const params = new URLSearchParams({
           latitude: String(d.lat),
           longitude: String(d.lon),
           current:
-            "temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m",
+            "is_day,temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m",
           daily:
             "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max",
+          hourly: "temperature_2m,weather_code",
           timezone: "auto",
           forecast_days: "4",
         });
@@ -229,10 +316,10 @@ function Weather({
           },
         );
         if (!res.ok) throw Error();
-        const { current, daily } = await res.json();
+        const { current, daily, hourly } = await res.json();
         if (!daily?.time || !Number.isFinite(current?.temperature_2m))
           throw Error();
-        const data = { current, daily, stamp: Date.now() };
+        const data = { current, daily, hourly, stamp: Date.now() };
         update(data);
         fail(false);
         try {
@@ -254,20 +341,71 @@ function Weather({
     "°" +
     (d.fahrenheit ? "F" : "C");
   const c = forecast?.current;
+  const code = c?.weather_code ?? 1;
+  const theme =
+    c?.is_day === 0
+      ? "night-sky"
+      : code >= 95
+        ? "storm"
+        : (code >= 71 && code <= 77) || code >= 85
+          ? "snow"
+          : code > 48
+            ? "rain"
+            : code >= 3
+              ? "overcast"
+              : code === 0
+                ? "sunny"
+                : "cloudy";
+  const hours = forecast?.hourly;
+  const currentTime = String(c?.time || "");
   return (
     <div className="widget">
-      <button className="line" onClick={d.city ? toggle : settings}>
-        {c ? (
-          <>
-            {condition(c.weather_code)} {temp(c.temperature_2m)}
-          </>
+      <button
+        aria-label={d.city ? d.city + "天气详情" : "选择城市"}
+        className={"tile forecast " + theme + (d.weatherWide ? " wide" : "")}
+        onClick={d.city ? toggle : settings}
+      >
+        {d.city ? (
+          <span className="current-weather">
+            <b>{d.city}</b>
+            {c && forecast ? (
+              <>
+                <strong>{temp(c.temperature_2m).slice(0, -1)}</strong>
+                <span className="sky-icon">{condition(code)}</span>
+                <span>
+                  高 {temp(forecast.daily.temperature_2m_max[0]).slice(0, -1)}
+                  　低 {temp(forecast.daily.temperature_2m_min[0]).slice(0, -1)}
+                </span>
+              </>
+            ) : (
+              <span>{failed ? "天气暂不可用" : "更新中…"}</span>
+            )}
+          </span>
         ) : (
-          <>
-            <CloudSun />
-            {d.city ? (failed ? "天气暂不可用" : "更新中…") : "选择城市"}
-          </>
-        )}{" "}
-        {d.city}
+          <span className="choose-city">
+            <b>天气</b>
+            <CloudSun size={53} />
+            <span>
+              <MapPin size={15} />
+              选择城市
+            </span>
+          </span>
+        )}
+        {d.weatherWide && hours && (
+          <span className="hourly">
+            {hours.time
+              .map((t, i) => ({ t, i }))
+              .filter(({ t }) => t > currentTime)
+              .slice(0, 4)
+              .map(({ t, i }) => (
+                <span key={t}>
+                  {t.slice(11, 13)}时
+                  <span>{condition(hours.weather_code[i])}</span>
+                  {temp(hours.temperature_2m[i]).slice(0, -1)}
+                </span>
+              ))}
+          </span>
+        )}
       </button>
       {open && (
         <section className="popup weather">
@@ -305,7 +443,15 @@ function Weather({
     </div>
   );
 }
-export function Widgets({ d, settings }: { d: Config; settings: () => void }) {
+export function Widgets({
+  d,
+  settings,
+  children,
+}: {
+  d: Config;
+  settings: () => void;
+  children?: ReactNode;
+}) {
   const [now, time] = useState(new Date());
   const [open, set] = useState("");
   const root = useRef<HTMLDivElement>(null);
@@ -326,38 +472,28 @@ export function Widgets({ d, settings }: { d: Config; settings: () => void }) {
     };
   }, []);
   return (
-    <div className="widgets" ref={root}>
-      {(d.date || d.clock) && (
-        <div className="widget">
-          <button
-            className="line"
-            aria-label="日历"
-            onClick={() => set(open === "date" ? "" : "date")}
-          >
-            {d.date && (
-              <>
-                <CalendarDays size={18} />
-                {now.getMonth() + 1}月{now.getDate()}日 星期
-                {"日一二三四五六"[now.getDay()]}
-              </>
-            )}
-            {d.clock && <time>{now.toTimeString().slice(0, 5)}</time>}
-          </button>
-          {open === "date" && <Calendar now={now} />}
-        </div>
-      )}
-      {d.weather && (
-        <Weather
-          key={d.lat + "," + d.lon}
-          d={d}
-          open={open === "weather"}
-          toggle={() => set(open === "weather" ? "" : "weather")}
-          settings={() => {
-            set("");
-            settings();
-          }}
-        />
-      )}
+    <div
+      className={"widgets " + (d.vertical ? "vertical" : "")}
+      style={{ gap: d.widgetGap }}
+      ref={root}
+    >
+      <div className="widget-strip" style={{ gap: d.widgetGap }}>
+        {" "}
+        {d.date && <Calendar now={now} d={d} open={open} set={set} />}{" "}
+        {d.weather && (
+          <Weather
+            key={d.lat + "," + d.lon}
+            d={d}
+            open={open === "weather"}
+            toggle={() => set(open === "weather" ? "" : "weather")}
+            settings={() => {
+              set("");
+              settings();
+            }}
+          />
+        )}
+      </div>
+      {children}{" "}
     </div>
   );
 }

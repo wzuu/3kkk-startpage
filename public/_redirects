@@ -1,0 +1,3 @@
+/subs https://subs.3kkk.cn/ 302
+/subs/* https://subs.3kkk.cn/:splat 302
+/api/health https://widgets.3kkk.cn/v1/health 302

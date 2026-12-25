@@ -1,3 +1,14 @@
+import "../register";
+import { SubscriptionPin } from "./SubscriptionPin";
+import {
+  Ledger,
+  useLedger,
+  SubscriptionSummary,
+} from "../../packages/widgets/Subscriptions";
+import {
+  subscriptionURL,
+  type Intent,
+} from "../../packages/storage/subscriptions";
 import {
   lazy,
   Suspense,
@@ -19,6 +30,7 @@ import {
   Globe,
   Bookmark,
   Palette,
+  Layers,
   LayoutGrid,
   CloudSun,
   Folders,
@@ -28,33 +40,38 @@ import {
   ArrowUp,
   ChevronRight,
 } from "lucide-react";
-import { GlassButton } from "./components/liquid-glass/glass-button";
-import { GlassTabs } from "./components/liquid-glass/glass-tabs";
+import { GlassButton } from "../../packages/ui/liquid-glass/glass-button";
+import { GlassTabs } from "../../packages/ui/liquid-glass/glass-tabs";
 const GlassSearch = lazy(() =>
-  import("./components/liquid-glass/glass-search").then((m) => ({
+  import("../../packages/ui/liquid-glass/glass-search").then((m) => ({
     default: m.GlassSearch,
   })),
 );
-const Switch = lazy(() => import("./components/liquid-glass/controls/Switch"));
+const Switch = lazy(
+  () => import("../../packages/ui/liquid-glass/controls/Switch"),
+);
 const RangeSlider = lazy(
-  () => import("./components/liquid-glass/controls/RangeSlider"),
+  () => import("../../packages/ui/liquid-glass/controls/RangeSlider"),
 );
 import { defaults, engines, address, readBackup, type Link } from "./data";
 import "./style.css";
 
 const key = "3kkk.v1";
-import { Widgets, Cities } from "./Widgets";
+import { ToolIcon, ToolMenu } from "./ToolMenu";
+import { Widgets, Cities, Clock } from "../../packages/widgets/Widgets";
 import { DockLinks } from "./DockLinks";
 import { useDialogs } from "./Dialogs";
 import {
   GlassButtonGroup,
   GlassButtonGroupItem as Tool,
-} from "./components/liquid-glass/glass-button-group";
+} from "../../packages/ui/liquid-glass/glass-button-group";
 const categories = [
   ["外观", Palette],
   ["壁纸", Image],
   ["Dock", LayoutGrid],
+  ["小组件", LayoutGrid],
   ["天气", CloudSun],
+  ["工具", Layers],
   ["搜索", Search],
   ["分组", Folders],
   ["导航", Link2],
@@ -84,10 +101,14 @@ function Circle({
 }
 function Finder({
   links,
+  bills,
+  viewBill,
   engine,
   open,
 }: {
   links: Link[];
+  bills: { name: string; id: number }[];
+  viewBill: (id: number) => void;
   engine: string;
   open: (url: string) => void;
 }) {
@@ -104,6 +125,20 @@ function Finder({
           keywords: [l.url],
         })),
       },
+      ...(bills.length
+        ? [
+            {
+              value: "bills",
+              label: "订阅",
+              icon: <Layers />,
+              items: bills.map((b) => ({
+                label: b.name,
+                value: String(b.id),
+                description: "查看订阅详情",
+              })),
+            },
+          ]
+        : []),
       {
         value: "web",
         label: engine,
@@ -123,7 +158,7 @@ function Finder({
         },
       },
     ],
-    [links, engine],
+    [links, engine, bills],
   );
   useEffect(() => {
     const timer = setInterval(() => {
@@ -145,17 +180,24 @@ function Finder({
         tempo="quick"
         limit={7}
         onAction={(item, layer) =>
-          open(
-            layer.value === "local"
-              ? links[Number(item.value)].url
-              : item.value,
-          )
+          layer.value === "bills"
+            ? viewBill(Number(item.value))
+            : open(
+                layer.value === "local"
+                  ? links[Number(item.value)].url
+                  : item.value,
+              )
         }
       />
     </section>
   );
 }
 function App() {
+  function openBill(intent: Intent) {
+    show("");
+    window.open(subscriptionURL(intent), "_blank", "noopener,noreferrer");
+  }
+  const launch = () => openBill({ page: "calendar" });
   const [d, save] = useState(() => {
     try {
       return readBackup(localStorage.getItem(key) || "");
@@ -163,6 +205,7 @@ function App() {
       return defaults;
     }
   });
+  const { snapshot, status, refresh, setMonth } = useLedger(d);
   const { ask, notify, ui, question } = useDialogs();
   const [tab, select] = useState("外观");
   function settings(page: string) {
@@ -246,7 +289,6 @@ function App() {
         }}
       />
       <header inert={!!panel}>
-        <Widgets d={d} settings={() => settings("天气")} />
         {d.showNav && (
           <nav>
             {d.nav.map((l, i) => (
@@ -265,6 +307,7 @@ function App() {
             ))}
           </nav>
         )}
+        <ToolMenu launch={launch} manage={() => settings("工具")} />
         <aside>
           <GlassButtonGroup aria-label="桌面工具" className="tools">
             <Tool aria-label="壁纸" onClick={() => settings("壁纸")}>
@@ -280,8 +323,30 @@ function App() {
               {d.night ? <Sun /> : <Moon />}
             </Tool>
           </GlassButtonGroup>
+          {d.clock && <Clock />}
         </aside>
       </header>
+      <div inert={!!panel}>
+        <Ledger.Provider
+          value={{
+            snapshot,
+            open: openBill,
+            amounts: d.subsAmounts,
+            calendar: d.subsCalendar,
+            setMonth,
+          }}
+        >
+          <Widgets d={d} settings={() => settings("天气")}>
+            {d.subsWidget && (
+              <SubscriptionSummary
+                status={status}
+                refresh={refresh}
+                toggle={() => patch({ subsAmounts: !d.subsAmounts })}
+              />
+            )}
+          </Widgets>
+        </Ledger.Provider>
+      </div>
       <footer inert={!!panel}>
         <section className="center">
           {d.groups.length > 1 && (
@@ -317,6 +382,18 @@ function App() {
                 patch({ groups });
               }}
             />
+            {d.pinSubs && (
+              <>
+                <span className="divider" />
+                <SubscriptionPin
+                  d={d}
+                  patch={patch}
+                  count={snapshot?.badge ?? 0}
+                  open={openBill}
+                  launch={launch}
+                />
+              </>
+            )}
             <span className="divider" />
             <Circle title="添加快捷方式" click={() => editor()}>
               <Plus />
@@ -337,6 +414,8 @@ function App() {
           >
             {panel === "搜索" ? (
               <Finder
+                bills={d.subsSearch ? (snapshot?.bills ?? []) : []}
+                viewBill={(id) => openBill({ page: "detail", id })}
                 links={Array.from(
                   new Map(
                     [...d.nav, ...d.groups.flatMap((g) => g.links)].map((l) => [
@@ -590,8 +669,16 @@ function App() {
                       {(
                         [
                           ["外观", "night", "夜间模式"],
-                          ["外观", "date", "显示日期"],
-                          ["外观", "clock", "显示时间"],
+                          ["小组件", "date", "显示日历"],
+                          ["小组件", "weather", "显示天气"],
+                          ["小组件", "sunday", "周日作为每周第一天"],
+                          ["工具", "pinSubs", "将三块订阅固定到 Dock"],
+                          ["工具", "subsBadge", "Dock 待处理提醒角标"],
+                          ["工具", "subsSearch", "允许本地搜索订阅名称"],
+                          ["工具", "subsAmounts", "桌面显示订阅金额"],
+                          ["小组件", "subsWidget", "显示订阅摘要"],
+                          ["小组件", "subsCalendar", "在日历中标记订阅"],
+                          ["外观", "clock", "显示日期时间"],
                           ["外观", "showNav", "显示顶部导航"],
                           ["外观", "newTab", "在新标签页打开"],
                           ["天气", "weather", "显示天气"],
@@ -613,6 +700,67 @@ function App() {
                             />
                           </div>
                         ))}
+                      {tab === "工具" && (
+                        <>
+                          <button className="row" onClick={launch}>
+                            <ToolIcon />
+                            打开三块订阅
+                            <ChevronRight size={16} />
+                          </button>
+                          <button
+                            className="row"
+                            onClick={() => openBill({ page: "account" })}
+                          >
+                            订阅账户与同步 ↗
+                          </button>
+                          <small>
+                            在订阅站登录后，桌面只读取所选摘要。游客账本仅保存在订阅站。隐藏金额时仍会显示名称和日期。摘要合计按美元估算。
+                          </small>
+                        </>
+                      )}
+                      {tab === "小组件" && (
+                        <>
+                          {(
+                            [
+                              ["calendarWide", "日历尺寸"],
+                              ["weatherWide", "天气尺寸"],
+                              ["vertical", "排列方向"],
+                            ] as const
+                          ).map(([key, label]) => (
+                            <div className="row widget-option" key={key}>
+                              {label}
+                              <GlassTabs
+                                size="sm"
+                                aria-label={label}
+                                options={[
+                                  {
+                                    value: "0",
+                                    label:
+                                      key === "vertical" ? "横向" : "正方形",
+                                  },
+                                  {
+                                    value: "1",
+                                    label: key === "vertical" ? "纵向" : "矩形",
+                                  },
+                                ]}
+                                value={d[key] ? "1" : "0"}
+                                onValueChange={(v) =>
+                                  patch({ [key]: v === "1" })
+                                }
+                              />
+                            </div>
+                          ))}
+                          <div className="slider">
+                            <RangeSlider
+                              label="组件间距（px）"
+                              min={8}
+                              max={32}
+                              value={d.widgetGap}
+                              onChange={(widgetGap) => patch({ widgetGap })}
+                            />
+                          </div>
+                        </>
+                      )}
                       {tab === "天气" && <Cities d={d} patch={patch} />}
                       {tab === "搜索" && (
                         <div className="row">
@@ -730,14 +878,22 @@ function App() {
                       {tab === "导航" && (
                         <>
                           {nav.map((l, i) => (
-                            <button
-                              className="row"
-                              key={i}
-                              onClick={() => editor(i, true)}
-                            >
-                              {l.title}
-                              <ChevronRight size={16} />
-                            </button>
+                            <div className="row" key={i}>
+                              <button onClick={() => editor(i, true)}>
+                                {l.title}
+                              </button>
+                              {i > 0 && (
+                                <button
+                                  aria-label={"上移" + l.title}
+                                  onClick={() => {
+                                    nav.splice(i - 1, 0, ...nav.splice(i, 1));
+                                    patch({ nav });
+                                  }}
+                                >
+                                  <ArrowUp size={16} />
+                                </button>
+                              )}
+                            </div>
                           ))}
                           <button
                             className="row"
@@ -813,7 +969,7 @@ function App() {
                       )}
                       {tab === "关于" && (
                         <>
-                          <b>个人起始页 · 0.2</b>
+                          <b>三块 · 个人起始页 0.5</b>
                           <small>本地保存 · Liquid Glass UI · Open-Meteo</small>
                         </>
                       )}

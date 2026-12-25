@@ -34,6 +34,17 @@ const common = [
 ];
 export const preferences = {
   date: true,
+  calendarWide: false,
+  weatherWide: false,
+  vertical: false,
+  sunday: false,
+  pinSubs: true,
+  subsBadge: true,
+  subsCalendar: true,
+  subsWidget: true,
+  subsAmounts: false,
+  subsSearch: false,
+  widgetGap: 16,
   weather: true,
   city: "",
   lat: 0,
@@ -80,7 +91,7 @@ export const defaults = {
   newTab: true,
   ...preferences,
   clock: true,
-  showNav: false,
+  showNav: true,
   brightness: 100,
   blur: 0,
   size: 50,
@@ -102,12 +113,16 @@ export function address(text: string) {
   return "";
 }
 export function readBackup(raw: string): typeof defaults {
-  const obj = { ...preferences, ...JSON.parse(raw) };
+  const saved = JSON.parse(raw);
+  const obj = { ...preferences, ...saved };
+  // v0.2 hid the navigation by default. Restore it once for the new menu bar.
+  if (!("calendarWide" in saved) && saved.showNav === false) obj.showNav = true;
   for (const [value, min, max] of [
     [obj.lat, -90, 90],
     [obj.lon, -180, 180],
     [obj.transparency, 0, 100],
     [obj.gap, 6, 30],
+    [obj.widgetGap, 8, 32],
     [obj.dockBlur, 0, 40],
   ])
     if (!Number.isFinite(value) || value < min || value > max)
