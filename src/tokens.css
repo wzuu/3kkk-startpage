@@ -1,0 +1,49 @@
+/* 三块订阅 v4 · 供新项目引入的基础变量，不包含组件实现 */
+:root {
+  --ui-font: "Inter Variable", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --ui-canvas: #eceef1;
+  --ui-page: #fafafa;
+  --ui-surface: #fff;
+  --ui-ink: #171719;
+  --ui-muted: #696970;
+  --ui-divider: #ebebee;
+  --ui-pill: #eeeff2;
+  --ui-accent: #ffce43;
+  --ui-on-accent: #191709;
+  --ui-max: 456px;
+  --ui-inset: clamp(13px, 4.7vw, 20px);
+  --ui-safe-top: max(env(safe-area-inset-top, 0px), 18px);
+  --ui-safe-bottom: max(env(safe-area-inset-bottom, 0px), 16px);
+  --ui-scroll-end: calc(var(--ui-safe-bottom) + 94px);
+  --ui-card-padding: 18px;
+  --ui-card-radius: 22px;
+  --ui-sheet-radius: 28px;
+  --ui-pill-radius: 999px;
+  --ui-shadow: 0 2px 18px #15161906, 0 1px 3px #15161904;
+  --ui-float-shadow: 0 5px 21px #15162113;
+  --ui-hit: 44px;
+  --ui-dock-width: min(calc(100vw - 38px), 418px);
+  --ui-dock-height: 64px;
+  --ui-action-size: 60px;
+  --ui-dock-gap: 14px;
+  --ui-dock-glass: color-mix(in srgb, var(--ui-surface) 81%, transparent);
+  --ui-glass-filter: blur(21px) saturate(1.35);
+  --ui-slide: 340ms cubic-bezier(.26,.79,.27,1);
+  --ui-fade: 220ms ease;
+}
+:root.dark, :root[data-theme="dark"] {
+  color-scheme: dark;
+  --ui-canvas: #111113;
+  --ui-page: #151517;
+  --ui-surface: #222225;
+  --ui-ink: #f5f5f7;
+  --ui-muted: #aaaab2;
+  --ui-divider: #303033;
+  --ui-pill: #303034;
+}
+@media (max-width: 350px) {
+  :root { --ui-dock-width: calc(100vw - 28px); --ui-dock-gap: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --ui-slide: 0ms linear; --ui-fade: 0ms linear; }
+}
