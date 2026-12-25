@@ -1,0 +1,1 @@
+function t(e){return{"data-checked":e===!0?"":void 0,"data-unchecked":e===!1?"":void 0,"data-indeterminate":e==="indeterminate"?"":void 0}}function n(e){return e.replace(/[\s%]/g,encodeURIComponent)}export{t as c,n as i};
