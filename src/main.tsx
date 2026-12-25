@@ -18,7 +18,14 @@ import {
   X,
   Globe,
   Bookmark,
-  MountainSnow,
+  Palette,
+  LayoutGrid,
+  CloudSun,
+  Folders,
+  Link2,
+  Database,
+  Info,
+  ArrowUp,
   ChevronRight,
 } from "lucide-react";
 import { GlassButton } from "./components/liquid-glass/glass-button";
@@ -36,19 +43,24 @@ import { defaults, engines, address, readBackup, type Link } from "./data";
 import "./style.css";
 
 const key = "3kkk.v1";
-function Clock() {
-  const [now, time] = useState(new Date());
-  useEffect(() => {
-    const id = setInterval(() => time(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return (
-    <time>
-      {now.getMonth() + 1}月{now.getDate()}日　周
-      {"日一二三四五六"[now.getDay()]}　{now.toTimeString().slice(0, 5)}
-    </time>
-  );
-}
+import { Widgets, Cities } from "./Widgets";
+import { DockLinks } from "./DockLinks";
+import { useDialogs } from "./Dialogs";
+import {
+  GlassButtonGroup,
+  GlassButtonGroupItem as Tool,
+} from "./components/liquid-glass/glass-button-group";
+const categories = [
+  ["外观", Palette],
+  ["壁纸", Image],
+  ["Dock", LayoutGrid],
+  ["天气", CloudSun],
+  ["搜索", Search],
+  ["分组", Folders],
+  ["导航", Link2],
+  ["数据", Database],
+  ["关于", Info],
+] as const;
 function Circle({
   title,
   children,
@@ -62,7 +74,7 @@ function Circle({
     <GlassButton
       className="circle"
       aria-label={title}
-      title={title}
+      data-hint={title}
       onClick={click}
       tint={0.14}
     >
@@ -151,13 +163,20 @@ function App() {
       return defaults;
     }
   });
+  const { ask, notify, ui, question } = useDialogs();
+  const [tab, select] = useState("外观");
+  function settings(page: string) {
+    select(page);
+    show("设置");
+  }
   const [panel, show] = useState("");
   const [edit, setEdit] = useState({ nav: false, index: -1, back: "" });
   const [photo, setPhoto] = useState("");
   const [iconData, setIconData] = useState<string>();
   const [error, warn] = useState("");
-  const group = d.groups[d.active];
-  const patch = (changes: Partial<typeof d>) => save({ ...d, ...changes });
+
+  const patch = (changes: Partial<typeof d>) =>
+    save((previous) => ({ ...previous, ...changes }));
   const groups = structuredClone(d.groups);
   const nav = d.nav.slice();
   const list = edit.nav ? nav : groups[d.active].links;
@@ -175,7 +194,7 @@ function App() {
     try {
       localStorage.setItem(key, JSON.stringify(d));
     } catch {
-      alert("无法保存，请检查浏览器存储空间");
+      notify("无法保存，请检查浏览器存储空间");
     }
   }, [d]);
   useEffect(() => {
@@ -189,6 +208,7 @@ function App() {
   }, []);
   useEffect(() => {
     function keys(e: KeyboardEvent) {
+      if (question) return;
       if (e.key === "Escape") close();
       if (panel) return;
       if (e.key === "/" || ((e.ctrlKey || e.metaKey) && e.key === "k")) {
@@ -226,10 +246,7 @@ function App() {
         }}
       />
       <header inert={!!panel}>
-        <strong>
-          <MountainSnow size={27} strokeWidth={2.3} />
-          3KKK
-        </strong>
+        <Widgets d={d} settings={() => settings("天气")} />
         {d.showNav && (
           <nav>
             {d.nav.map((l, i) => (
@@ -249,22 +266,23 @@ function App() {
           </nav>
         )}
         <aside>
-          <Circle
-            title={d.night ? "日间模式" : "夜间模式"}
-            click={() => patch({ night: !d.night })}
-          >
-            {d.night ? <Sun /> : <Moon />}
-          </Circle>
-          <Circle title="搜索" click={() => show("搜索")}>
-            <Search />
-          </Circle>
-          {d.clock && <Clock />}
+          <GlassButtonGroup aria-label="桌面工具" className="tools">
+            <Tool aria-label="壁纸" onClick={() => settings("壁纸")}>
+              <Image />
+            </Tool>
+            <Tool aria-label="搜索" onClick={() => show("搜索")}>
+              <Search />
+            </Tool>
+            <Tool
+              aria-label={d.night ? "日间模式" : "夜间模式"}
+              onClick={() => patch({ night: !d.night })}
+            >
+              {d.night ? <Sun /> : <Moon />}
+            </Tool>
+          </GlassButtonGroup>
         </aside>
       </header>
       <footer inert={!!panel}>
-        <Circle title="壁纸" click={() => show("壁纸")}>
-          <Image />
-        </Circle>
         <section className="center">
           {d.groups.length > 1 && (
             <div className="tabs">
@@ -282,87 +300,37 @@ function App() {
               />
             </div>
           )}
-          <div className="dock">
-            <div className="links" key={d.active}>
-              {group.links.map((l, i) => (
-                <a
-                  href={l.url}
-                  key={i}
-                  aria-label={l.title}
-                  title={l.title}
-                  rel="noreferrer"
-                  target={target}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    editor(i);
-                  }}
-                  onDragStart={(e) =>
-                    e.dataTransfer.setData("application/x-shortcut", String(i))
-                  }
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const from = e.dataTransfer.getData(
-                      "application/x-shortcut",
-                    );
-                    if (from === "") return;
-                    const items = groups[d.active].links;
-                    items.splice(i, 0, ...items.splice(Number(from), 1));
-                    patch({ groups });
-                  }}
-                  style={{
-                    backgroundColor: l.color || "#fff",
-                    width: d.size,
-                    height: d.size,
-                  }}
-                >
-                  {l.image ? (
-                    <img
-                      draggable={false}
-                      alt=""
-                      src={l.image}
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        borderRadius: "inherit",
-                      }}
-                    />
-                  ) : l.icon ? (
-                    <img
-                      draggable={false}
-                      src={"./icons/" + l.icon + ".svg"}
-                      className={
-                        [
-                          "github-icon",
-                          "openai-icon",
-                          "bilibili",
-                          "zhihu",
-                        ].includes(l.icon)
-                          ? "invert"
-                          : ""
-                      }
-                    />
-                  ) : (
-                    l.title[0].toUpperCase()
-                  )}
-                </a>
-              ))}
-            </div>
+          <div
+            className="dock"
+            style={{
+              backgroundColor:
+                "rgba(170,201,240," + (1 - d.transparency / 100) + ")",
+              backdropFilter: "blur(" + d.dockBlur + "px) saturate(135%)",
+            }}
+          >
+            <DockLinks
+              d={d}
+              key={d.active}
+              editor={editor}
+              reorder={(links) => {
+                groups[d.active].links = links;
+                patch({ groups });
+              }}
+            />
+            <span className="divider" />
             <Circle title="添加快捷方式" click={() => editor()}>
               <Plus />
             </Circle>
+            <Circle title="设置" click={() => settings("外观")}>
+              <Settings />
+            </Circle>
           </div>
         </section>
-        <Circle title="设置" click={() => show("设置")}>
-          <Settings />
-        </Circle>
       </footer>
       {panel && (
         <Suspense fallback={null}>
           <div
-            className={
-              "overlay " + (panel === "设置" || panel === "壁纸" ? "side" : "")
-            }
+            className={"overlay " + (panel === "设置" ? "preferences" : "")}
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) close();
             }}
@@ -385,339 +353,479 @@ function App() {
               />
             ) : (
               <section className="panel" role="dialog" aria-label={name}>
-                <h2>
-                  {name}
-                  <button aria-label="关闭" onClick={close}>
-                    <X />
-                  </button>
-                </h2>
-                {panel === "编辑" && (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const form = new FormData(e.currentTarget);
-                      const title = String(form.get("title")).trim(),
-                        url = address(String(form.get("url")).trim());
-                      if (!title || !url)
-                        return warn("请填写名称和有效的 HTTP 或 HTTPS 网址");
-                      const old = list[edit.index];
-                      const link: Link =
-                        old &&
-                        new URL(old.url).hostname === new URL(url).hostname
-                          ? { ...old, title, url }
-                          : { title, url };
-                      if (iconData !== undefined) link.image = iconData;
-                      const dest = Number(form.get("group"));
-                      if (edit.index >= 0) list.splice(edit.index, 1);
-                      if (!edit.nav && dest !== d.active)
-                        groups[dest].links.push(link);
-                      else
-                        list.splice(
-                          edit.index < 0 ? list.length : edit.index,
-                          0,
-                          link,
-                        );
-                      patch({ groups, nav });
-                      close();
-                    }}
-                  >
-                    <label>
-                      名称
-                      <input
-                        autoFocus
-                        name="title"
-                        required
-                        maxLength={40}
-                        defaultValue={list[edit.index]?.title}
-                      />
-                    </label>
-                    <label>
-                      网址
-                      <input
-                        name="url"
-                        required
-                        placeholder="https://example.com"
-                        defaultValue={list[edit.index]?.url}
-                      />
-                    </label>
-                    {!edit.nav && (
-                      <label>
-                        分组
-                        <select name="group" defaultValue={d.active}>
-                          {groups.map((g, i) => (
-                            <option value={i} key={i}>
-                              {g.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                    {!edit.nav && (
-                      <div className="row">
-                        <label className="cursor-pointer">
-                          {iconData ? "已选择图标 · 更换" : "上传自定义图标"}
-                          <input
-                            hidden
-                            type="file"
-                            accept="image/png,image/jpeg,image/webp"
-                            onChange={async (e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              try {
-                                const image = await createImageBitmap(file);
-                                const canvas = document.createElement("canvas");
-                                canvas.width = canvas.height = 96;
-                                canvas
-                                  .getContext("2d")!
-                                  .drawImage(image, 0, 0, 96, 96);
-                                image.close();
-                                setIconData(canvas.toDataURL());
-                                warn("");
-                              } catch {
-                                warn("图片读取失败");
-                              }
-                            }}
-                          />
-                        </label>
-                        {(iconData ?? list[edit.index]?.image) && (
-                          <button type="button" onClick={() => setIconData("")}>
-                            恢复默认图标
-                          </button>
-                        )}
-                      </div>
-                    )}
-                    <p>{error}</p>
-                    <div className="actions">
-                      {edit.index >= 0 && (
-                        <button
-                          type="button"
-                          className="danger"
-                          onClick={() => {
-                            if (confirm("删除该链接？")) {
-                              list.splice(edit.index, 1);
-                              patch({ groups, nav });
-                              close();
-                            }
-                          }}
-                        >
-                          删除
-                        </button>
-                      )}
-                      <GlassButton
-                        type="submit"
-                        material="tinted"
-                        className="bg-amber-300 text-black"
-                      >
-                        保存
-                      </GlassButton>
-                    </div>
-                  </form>
-                )}
-                {panel === "壁纸" && (
-                  <>
-                    <div className="samples">
-                      {Object.entries(walls).map(([title, backgroundImage]) => (
-                        <button
-                          key={title}
-                          aria-pressed={title === d.wall}
-                          style={{ backgroundImage }}
-                          onClick={() => patch({ wall: title })}
-                        >
-                          {title}
-                        </button>
-                      ))}
-                    </div>
-                    <label className="upload">
-                      上传本地图片
-                      <input
-                        hidden
-                        type="file"
-                        accept="image/*"
-                        onChange={async (e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          try {
-                            await set("wallpaper", file);
-                            URL.revokeObjectURL(photo);
-                            setPhoto(URL.createObjectURL(file));
-                            patch({ wall: "本地图片" });
-                          } catch {
-                            alert("无法保存图片");
-                          }
-                        }}
-                      />
-                    </label>
-                    <div className="spacer" />
-                    <RangeSlider
-                      label="亮度（%）"
-                      min={30}
-                      max={120}
-                      value={d.brightness}
-                      onChange={(brightness) => patch({ brightness })}
-                    />
-                    <div className="spacer" />
-                    <RangeSlider
-                      label="模糊（px）"
-                      min={0}
-                      max={24}
-                      value={d.blur}
-                      onChange={(blur) => patch({ blur })}
-                    />
-                    <button
-                      className="row"
-                      onClick={() =>
-                        patch({ brightness: 100, blur: 0, wall: "山湖" })
-                      }
-                    >
-                      恢复默认壁纸
-                    </button>
-                  </>
-                )}
                 {panel === "设置" && (
-                  <>
-                    <h3>外观与行为</h3>
-                    {(
-                      [
-                        ["night", "夜间模式"],
-                        ["clock", "显示日期时间"],
-                        ["showNav", "显示顶部导航"],
-                        ["newTab", "在新标签页打开"],
-                      ] as const
-                    ).map(([k, title]) => (
-                      <div className="row" key={k}>
-                        <Switch
-                          theme={d.night ? "dark" : "light"}
-                          label={title}
-                          labelSide="left"
-                          size="sm"
-                          checked={d[k]}
-                          onChange={(v) => patch({ [k]: v })}
-                        />
-                      </div>
-                    ))}
-                    <div className="row">
-                      搜索引擎
-                      <select
-                        value={d.engine}
-                        onChange={(e) => patch({ engine: e.target.value })}
-                      >
-                        {Object.keys(engines).map((k) => (
-                          <option key={k}>{k}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="spacer" />
-                    <RangeSlider
-                      label="图标大小（px）"
-                      min={36}
-                      max={68}
-                      value={d.size}
-                      onChange={(size) => patch({ size })}
-                    />
-                    <h3>快捷分组</h3>
-                    {groups.map((g, i) => (
-                      <div className="row" key={i}>
-                        <button
-                          onClick={() => {
-                            const n = prompt("分组名称", g.name)?.trim();
-                            if (n) {
-                              g.name = n.slice(0, 10);
-                              patch({ groups });
-                            }
-                          }}
-                        >
-                          {g.name} · {g.links.length}
-                        </button>
-                        {groups.length > 1 && (
-                          <button
-                            aria-label={"删除" + g.name}
-                            onClick={() => {
-                              if (
-                                confirm("删除分组并将链接移到首个剩余分组？")
-                              ) {
-                                groups.splice(i, 1);
-                                groups[0].links.push(...g.links);
-                                patch({ groups, active: 0 });
-                              }
-                            }}
-                          >
-                            <X size={16} />
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                    <button
-                      className="row"
-                      onClick={() => {
-                        const n = prompt("新分组名称")?.trim();
-                        if (n)
-                          patch({
-                            groups: [
-                              ...groups,
-                              { name: n.slice(0, 10), links: [] },
-                            ],
-                            active: groups.length,
-                          });
-                      }}
-                    >
-                      添加分组
-                      <Plus size={16} />
-                    </button>
-                    <h3>顶部导航</h3>
-                    {nav.map((l, i) => (
+                  <div className="categories">
+                    <h2>设置</h2>
+                    {categories.map(([key, Icon]) => (
                       <button
-                        className="row"
-                        key={i}
-                        onClick={() => editor(i, true)}
+                        key={key}
+                        aria-pressed={key === tab}
+                        onClick={() => select(key)}
                       >
-                        {l.title}
-                        <ChevronRight size={16} />
+                        <Icon size={18} />
+                        {key}
                       </button>
                     ))}
-                    <button className="row" onClick={() => editor(-1, true)}>
-                      添加导航
-                      <Plus size={16} />
-                    </button>
-                    <h3>本地数据</h3>
-                    <a
-                      className="row"
-                      href={
-                        "data:application/json;charset=utf-8," +
-                        encodeURIComponent(JSON.stringify(d))
-                      }
-                      download="3kkk.json"
-                    >
-                      导出链接与设置
-                    </a>
-                    <label className="row">
-                      导入备份
-                      <input
-                        type="file"
-                        hidden
-                        accept=".json"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (!f) return;
-                          try {
-                            const next = readBackup(await f.text());
-                            if (confirm("覆盖当前链接与设置？")) save(next);
-                          } catch {
-                            alert("无效备份");
-                          }
-                          e.target.value = "";
-                        }}
-                      />
-                    </label>
-                    <small>
-                      备份不含本地壁纸。右键编辑链接，拖动图标排序。
-                    </small>
-                  </>
+                  </div>
                 )}
+                <div className="content" key={panel + tab}>
+                  <h2>
+                    {panel === "设置" ? tab : name}
+                    <button aria-label="关闭" onClick={close}>
+                      <X />
+                    </button>
+                  </h2>
+                  {panel === "编辑" && (
+                    <form
+                      noValidate
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const form = new FormData(e.currentTarget);
+                        const title = String(form.get("title")).trim(),
+                          url = address(String(form.get("url")).trim());
+                        if (!title || !url)
+                          return warn("请填写名称和有效的 HTTP 或 HTTPS 网址");
+                        const old = list[edit.index];
+                        const link: Link =
+                          old &&
+                          new URL(old.url).hostname === new URL(url).hostname
+                            ? { ...old, title, url }
+                            : { title, url };
+                        if (iconData !== undefined) link.image = iconData;
+                        const dest = Number(form.get("group"));
+                        if (edit.index >= 0) list.splice(edit.index, 1);
+                        if (!edit.nav && dest !== d.active)
+                          groups[dest].links.push(link);
+                        else
+                          list.splice(
+                            edit.index < 0 ? list.length : edit.index,
+                            0,
+                            link,
+                          );
+                        patch({ groups, nav });
+                        notify("已保存");
+                        close();
+                      }}
+                    >
+                      <label>
+                        名称
+                        <input
+                          autoFocus
+                          name="title"
+                          required
+                          maxLength={40}
+                          defaultValue={list[edit.index]?.title}
+                        />
+                      </label>
+                      <label>
+                        网址
+                        <input
+                          name="url"
+                          required
+                          placeholder="https://example.com"
+                          defaultValue={list[edit.index]?.url}
+                        />
+                      </label>
+                      {!edit.nav && (
+                        <label>
+                          分组
+                          <select name="group" defaultValue={d.active}>
+                            {groups.map((g, i) => (
+                              <option value={i} key={i}>
+                                {g.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      {!edit.nav && (
+                        <div className="row">
+                          <label className="cursor-pointer">
+                            {iconData ? "已选择图标 · 更换" : "上传自定义图标"}
+                            <input
+                              hidden
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                try {
+                                  const image = await createImageBitmap(file);
+                                  const canvas =
+                                    document.createElement("canvas");
+                                  canvas.width = canvas.height = 96;
+                                  canvas
+                                    .getContext("2d")!
+                                    .drawImage(image, 0, 0, 96, 96);
+                                  image.close();
+                                  setIconData(canvas.toDataURL());
+                                  warn("");
+                                } catch {
+                                  warn("图片读取失败");
+                                }
+                              }}
+                            />
+                          </label>
+                          {(iconData ?? list[edit.index]?.image) && (
+                            <button
+                              type="button"
+                              onClick={() => setIconData("")}
+                            >
+                              恢复默认图标
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      <p>{error}</p>
+                      <div className="actions">
+                        {edit.index >= 0 && (
+                          <button
+                            type="button"
+                            className="danger"
+                            onClick={() => {
+                              const removed = list[edit.index];
+                              ask({
+                                title: "删除「" + removed.title + "」？",
+                                action: "删除",
+                                message: "此操作会从当前列表移除该链接。",
+                                accept: () => {
+                                  list.splice(edit.index, 1);
+                                  patch({ groups, nav });
+                                  close();
+                                  notify("已删除 " + removed.title, () =>
+                                    save((prev) => {
+                                      const next = structuredClone(prev);
+                                      const dest = edit.nav
+                                        ? next.nav
+                                        : next.groups.find(
+                                            (g) =>
+                                              g.name ===
+                                              d.groups[d.active].name,
+                                          )?.links || next.groups[0].links;
+                                      dest.splice(edit.index, 0, removed);
+                                      return next;
+                                    }),
+                                  );
+                                },
+                              });
+                            }}
+                          >
+                            删除
+                          </button>
+                        )}
+                        <GlassButton
+                          type="submit"
+                          material="tinted"
+                          className="bg-amber-300 text-black"
+                        >
+                          保存
+                        </GlassButton>
+                      </div>
+                    </form>
+                  )}
+                  {panel === "设置" && tab === "壁纸" && (
+                    <>
+                      <div className="samples">
+                        {Object.entries(walls).map(
+                          ([title, backgroundImage]) => (
+                            <button
+                              key={title}
+                              aria-pressed={title === d.wall}
+                              style={{ backgroundImage }}
+                              onClick={() => patch({ wall: title })}
+                            >
+                              {title}
+                            </button>
+                          ),
+                        )}
+                      </div>
+                      <label className="upload">
+                        上传本地图片
+                        <input
+                          hidden
+                          type="file"
+                          accept="image/*"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            try {
+                              await set("wallpaper", file);
+                              URL.revokeObjectURL(photo);
+                              setPhoto(URL.createObjectURL(file));
+                              patch({ wall: "本地图片" });
+                            } catch {
+                              notify("无法保存图片");
+                            }
+                          }}
+                        />
+                      </label>
+                      <div className="spacer" />
+                      <RangeSlider
+                        label="亮度（%）"
+                        min={30}
+                        max={120}
+                        value={d.brightness}
+                        onChange={(brightness) => patch({ brightness })}
+                      />
+                      <div className="spacer" />
+                      <RangeSlider
+                        label="模糊（px）"
+                        min={0}
+                        max={24}
+                        value={d.blur}
+                        onChange={(blur) => patch({ blur })}
+                      />
+                      <button
+                        className="row"
+                        onClick={() =>
+                          patch({ brightness: 100, blur: 0, wall: "山湖" })
+                        }
+                      >
+                        恢复默认壁纸
+                      </button>
+                    </>
+                  )}
+                  {panel === "设置" && (
+                    <>
+                      {(
+                        [
+                          ["外观", "night", "夜间模式"],
+                          ["外观", "date", "显示日期"],
+                          ["外观", "clock", "显示时间"],
+                          ["外观", "showNav", "显示顶部导航"],
+                          ["外观", "newTab", "在新标签页打开"],
+                          ["天气", "weather", "显示天气"],
+                          ["天气", "fahrenheit", "使用华氏温度"],
+                          ["Dock", "labels", "悬停显示名称"],
+                          ["Dock", "zoom", "悬停放大图标"],
+                        ] as const
+                      )
+                        .filter(([page]) => page === tab)
+                        .map(([, k, title]) => (
+                          <div className="row" key={k}>
+                            <Switch
+                              theme={d.night ? "dark" : "light"}
+                              label={title}
+                              labelSide="left"
+                              size="sm"
+                              checked={d[k]}
+                              onChange={(v) => patch({ [k]: v })}
+                            />
+                          </div>
+                        ))}
+                      {tab === "天气" && <Cities d={d} patch={patch} />}
+                      {tab === "搜索" && (
+                        <div className="row">
+                          搜索引擎
+                          <select
+                            value={d.engine}
+                            onChange={(e) => patch({ engine: e.target.value })}
+                          >
+                            {Object.keys(engines).map((k) => (
+                              <option key={k}>{k}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                      {tab === "Dock" &&
+                        (
+                          [
+                            ["transparency", "通透程度（%）", 0, 100],
+                            ["dockBlur", "背景模糊（px）", 0, 40],
+                            ["size", "图标大小（px）", 36, 68],
+                            ["gap", "图标间距（px）", 6, 30],
+                          ] as const
+                        ).map(([key, label, min, max]) => (
+                          <div className="slider" key={key}>
+                            <RangeSlider
+                              label={label}
+                              min={min}
+                              max={max}
+                              value={d[key]}
+                              onChange={(value) => patch({ [key]: value })}
+                            />
+                          </div>
+                        ))}
+                      {tab === "分组" && (
+                        <>
+                          {groups.map((g, i) => (
+                            <div className="row" key={i}>
+                              <button
+                                onClick={() => {
+                                  ask({
+                                    title: "重命名分组",
+                                    initial: g.name,
+                                    action: "保存",
+                                    accept: (value) => {
+                                      g.name = value;
+                                      patch({ groups });
+                                    },
+                                  });
+                                }}
+                              >
+                                {g.name} · {g.links.length}
+                              </button>
+                              {i > 0 && (
+                                <button
+                                  aria-label={"上移" + g.name}
+                                  className="ml-auto mr-4"
+                                  onClick={() => {
+                                    const selected = groups[d.active];
+                                    groups.splice(
+                                      i - 1,
+                                      0,
+                                      ...groups.splice(i, 1),
+                                    );
+                                    patch({
+                                      groups,
+                                      active: groups.indexOf(selected),
+                                    });
+                                  }}
+                                >
+                                  <ArrowUp size={16} />
+                                </button>
+                              )}
+                              {groups.length > 1 && (
+                                <button
+                                  aria-label={"删除" + g.name}
+                                  onClick={() => {
+                                    ask({
+                                      title: "删除「" + g.name + "」分组？",
+                                      action: "删除",
+                                      message: "链接将移至首个剩余分组。",
+                                      accept: () => {
+                                        groups.splice(i, 1);
+                                        groups[0].links.push(...g.links);
+                                        patch({ groups, active: 0 });
+                                        notify("分组已删除，链接已保留");
+                                      },
+                                    });
+                                  }}
+                                >
+                                  <X size={16} />
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                          <button
+                            className="row"
+                            onClick={() => {
+                              ask({
+                                title: "新建分组",
+                                initial: "",
+                                action: "添加",
+                                accept: (name) =>
+                                  patch({
+                                    groups: [...groups, { name, links: [] }],
+                                    active: groups.length,
+                                  }),
+                              });
+                            }}
+                          >
+                            添加分组
+                            <Plus size={16} />
+                          </button>
+                        </>
+                      )}
+                      {tab === "导航" && (
+                        <>
+                          {nav.map((l, i) => (
+                            <button
+                              className="row"
+                              key={i}
+                              onClick={() => editor(i, true)}
+                            >
+                              {l.title}
+                              <ChevronRight size={16} />
+                            </button>
+                          ))}
+                          <button
+                            className="row"
+                            onClick={() => editor(-1, true)}
+                          >
+                            添加导航
+                            <Plus size={16} />
+                          </button>
+                        </>
+                      )}
+                      {tab === "数据" && (
+                        <>
+                          <a
+                            className="row"
+                            href={
+                              "data:application/json;charset=utf-8," +
+                              encodeURIComponent(JSON.stringify(d))
+                            }
+                            download="3kkk.json"
+                          >
+                            导出链接与设置
+                          </a>
+                          <label className="row">
+                            导入备份
+                            <input
+                              type="file"
+                              hidden
+                              accept=".json"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                if (!f) return;
+                                try {
+                                  const next = readBackup(await f.text());
+                                  ask({
+                                    title: "导入备份？",
+                                    message: "当前链接和设置将被覆盖。",
+                                    action: "覆盖",
+                                    accept: () => {
+                                      save(next);
+                                      notify("已导入备份");
+                                    },
+                                  });
+                                } catch {
+                                  notify("无效备份");
+                                }
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
+                          <small>
+                            备份不含本地壁纸。右键编辑链接，拖动图标排序。
+                          </small>
+                          <button
+                            className="row danger"
+                            onClick={() =>
+                              ask({
+                                title: "恢复默认设置？",
+                                message:
+                                  "保留快捷方式、分组和导航，重置其他偏好。",
+                                action: "恢复",
+                                accept: () =>
+                                  save({
+                                    ...defaults,
+                                    groups: d.groups,
+                                    nav: d.nav,
+                                  }),
+                              })
+                            }
+                          >
+                            恢复默认设置
+                          </button>
+                        </>
+                      )}
+                      {tab === "关于" && (
+                        <>
+                          <b>个人起始页 · 0.2</b>
+                          <small>本地保存 · Liquid Glass UI · Open-Meteo</small>
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
               </section>
             )}
           </div>
         </Suspense>
       )}
+      {ui}
     </main>
   );
 }

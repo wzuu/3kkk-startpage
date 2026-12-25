@@ -130,9 +130,9 @@ footer {
 .dock {
   max-width: 100%;
   padding: 12px 15px;
-  gap: 15px;
+  gap: 10px;
   border-radius: 24px;
-  background: linear-gradient(150deg, #ffffff38, #a3caff27);
+
   backdrop-filter: blur(23px) saturate(135%);
   border: 1px solid #ffffff47;
   box-shadow:
@@ -142,7 +142,7 @@ footer {
 .links {
   gap: 14px;
   overflow: auto;
-  scrollbar-width: thin;
+
   padding: 8px;
   margin: -8px;
 }
@@ -163,23 +163,11 @@ footer {
   height: 67%;
   object-fit: contain;
 }
-.links a:hover {
+.zoom a:hover {
   transform: translateY(-4px) scale(1.1);
 }
 .links a:active {
   transform: scale(0.95);
-}
-.dock > .circle {
-  flex-shrink: 0;
-  margin-left: 15px;
-}
-.dock > .circle:before {
-  content: "";
-  position: absolute;
-  left: -16px;
-  top: 8%;
-  height: 84%;
-  border-left: 1px solid #ffffff55;
 }
 .overlay {
   display: flex;
@@ -195,12 +183,6 @@ footer {
   width: min(600px, 75vw);
   color: #152036;
 }
-.side {
-  justify-content: flex-end;
-  background: #08163020;
-  backdrop-filter: none;
-  padding: 20px;
-}
 .panel {
   background: var(--ui-page);
   color: var(--ui-ink);
@@ -210,16 +192,6 @@ footer {
   border-radius: 26px;
   padding: 26px;
   box-shadow: 0 16px 60px #00132b40;
-  scrollbar-width: thin;
-}
-.side .panel {
-  height: 100%;
-  animation: enter 0.26s ease;
-}
-@keyframes enter {
-  from {
-    transform: translateX(100%);
-  }
 }
 h2,
 .row {
@@ -301,4 +273,274 @@ small {
 }
 .spacer {
   height: 20px;
+}
+* {
+  scrollbar-width: none !important;
+}
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0;
+  height: 0;
+}
+main.dark {
+  --ui-ink: #f4f6fb;
+  --ui-muted: #c4cad6;
+  --ui-divider: #ffffff1f;
+  --ui-pill: #ffffff14;
+  --ui-page: #242731;
+}
+header {
+  z-index: 4;
+}
+.widgets,
+.line,
+.city {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.widgets {
+  white-space: nowrap;
+  font-weight: 500;
+}
+.widget {
+  position: relative;
+}
+.widget + .widget {
+  border-left: 1px solid #ffffff60;
+  padding-left: 16px;
+  margin-left: 6px;
+}
+.line {
+  gap: 9px;
+  min-height: 28px;
+}
+.line:hover {
+  opacity: 0.8;
+}
+.tools {
+  color: white !important;
+  border: 1px solid #ffffff40;
+  background: #ffffff12 !important;
+  border-radius: 99px;
+}
+.tools button {
+  width: 44px !important;
+  color: white !important;
+}
+.tools svg {
+  width: 19px !important;
+  height: 19px !important;
+}
+.panel,
+.popup {
+  background-color: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid #ffffff66;
+  color: var(--ui-ink);
+  box-shadow: 0 18px 64px #05132b38;
+  animation: appear 0.18s ease;
+}
+.dark .panel,
+.dark .popup {
+  background-color: rgba(30, 30, 34, 0.74);
+  border-color: #ffffff22;
+}
+.popup {
+  position: absolute;
+  top: 48px;
+  left: 0;
+  border-radius: 22px;
+  padding: 14px 20px;
+  width: 308px;
+  text-shadow: none;
+  font-weight: 400;
+}
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin: 14px 0;
+  text-align: center;
+  line-height: 34px;
+}
+.month b {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.month span[aria-current="date"] {
+  background: var(--ui-accent);
+  border-radius: 50%;
+  color: #14161b;
+}
+.today {
+  display: block;
+  margin: auto;
+  padding: 7px 15px;
+  border-radius: 18px;
+  background: var(--ui-pill);
+}
+.weather {
+  width: 345px;
+  line-height: 2;
+}
+.weather a,
+.content small a {
+  font-size: 12px;
+  text-decoration: underline;
+}
+.city {
+  margin: 20px 0;
+}
+.city input {
+  margin: 0;
+  flex: 1;
+}
+.dock .circle {
+  flex-shrink: 0;
+}
+.divider {
+  height: 40px;
+  width: 1px;
+  background: #ffffff61;
+  margin: 0 4px 0 6px;
+}
+.item {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+}
+.links img.custom {
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+}
+.tip,
+.notice {
+  position: fixed;
+  z-index: 12;
+  background: #101b32e8;
+  color: white;
+  box-shadow: 0 5px 20px #00112b33;
+  white-space: nowrap;
+  padding: 7px 13px;
+  border: 1px solid #ffffff38;
+  border-radius: 11px;
+  font-size: 13px;
+}
+.tip {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  animation: tooltip 0.15s 0.16s both;
+}
+.notice {
+  left: 50%;
+  bottom: 17vh;
+  transform: translateX(-50%);
+  padding: 12px 18px;
+}
+.notice button {
+  margin-left: 18px;
+  color: #ffdc76;
+}
+@keyframes tooltip {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(0.965);
+  }
+}
+.preferences {
+  background: #06153529;
+  backdrop-filter: none;
+}
+.preferences .panel {
+  width: 760px;
+  height: min(560px, calc(100vh - 260px));
+  min-height: 370px;
+  max-height: 92vh;
+  display: grid;
+  grid-template-columns: 184px 1fr;
+  border-radius: 28px;
+  padding: 0;
+  overflow: hidden;
+}
+.categories {
+  padding: 26px 14px;
+  border-right: 1px solid #8793ae33;
+  overflow: auto;
+  background: #758bb312;
+}
+.categories h2 {
+  padding-left: 14px;
+}
+.categories button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  height: 42px;
+  border-radius: 12px;
+  padding: 0 14px;
+  margin: 3px 0;
+}
+.categories button:hover {
+  background: #98a9bf30;
+}
+.categories button[aria-pressed="true"] {
+  background: #ffffffa6;
+  color: #17263f;
+  font-weight: 600;
+  box-shadow: 0 2px 7px #1827520a;
+}
+.dark .categories button[aria-pressed="true"] {
+  background: #ffffff26;
+  color: white;
+}
+.preferences .content {
+  padding: 26px 30px;
+  overflow: auto;
+  min-width: 0;
+}
+.content h2 button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  height: 30px;
+  width: 30px;
+  background: #8995ad25;
+}
+.content h2 svg {
+  width: 17px;
+}
+.slider {
+  margin-top: 20px;
+}
+.panel.confirm {
+  margin: auto;
+  width: 370px;
+  overflow-wrap: anywhere;
+}
+.confirm::backdrop {
+  background: #06112e44;
+  backdrop-filter: blur(4px);
+}
+.dark select option {
+  background: #252934;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
 }

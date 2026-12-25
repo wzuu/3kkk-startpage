@@ -23,3 +23,36 @@ test("invalid backups cannot replace current links", () => {
     );
   }
 });
+
+test("v1 backups preserve shortcuts and explicit navigation settings", () => {
+  const saved = { ...defaults, showNav: true, clock: false };
+  for (const name of [
+    "date",
+    "weather",
+    "city",
+    "lat",
+    "lon",
+    "fahrenheit",
+    "gap",
+    "dockBlur",
+    "transparency",
+    "labels",
+    "zoom",
+  ])
+    delete saved[name];
+  const upgraded = readBackup(JSON.stringify(saved));
+  assert.deepEqual(upgraded, { ...defaults, showNav: true, clock: false });
+});
+test("reject invalid weather coordinates and Dock settings", () => {
+  for (const changes of [
+    { lat: -91 },
+    { lon: 181 },
+    { gap: 0 },
+    { transparency: 110 },
+    { dockBlur: 42 },
+  ]) {
+    assert.throws(() =>
+      readBackup(JSON.stringify({ ...defaults, ...changes })),
+    );
+  }
+});

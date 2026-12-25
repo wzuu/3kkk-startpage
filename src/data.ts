@@ -32,6 +32,19 @@ const common = [
   link("Spotify", "open.spotify.com", "spotify-icon", "#17181a"),
   link("Pinterest", "pinterest.com", "pinterest"),
 ];
+export const preferences = {
+  date: true,
+  weather: true,
+  city: "",
+  lat: 0,
+  lon: 0,
+  fahrenheit: false,
+  transparency: 80,
+  dockBlur: 20,
+  gap: 14,
+  labels: true,
+  zoom: true,
+};
 export const defaults = {
   nav: [
     link("博客", "www.cnblogs.com"),
@@ -65,8 +78,9 @@ export const defaults = {
   active: 0,
   night: false,
   newTab: true,
+  ...preferences,
   clock: true,
-  showNav: true,
+  showNav: false,
   brightness: 100,
   blur: 0,
   size: 50,
@@ -88,7 +102,16 @@ export function address(text: string) {
   return "";
 }
 export function readBackup(raw: string): typeof defaults {
-  const obj = JSON.parse(raw);
+  const obj = { ...preferences, ...JSON.parse(raw) };
+  for (const [value, min, max] of [
+    [obj.lat, -90, 90],
+    [obj.lon, -180, 180],
+    [obj.transparency, 0, 100],
+    [obj.gap, 6, 30],
+    [obj.dockBlur, 0, 40],
+  ])
+    if (!Number.isFinite(value) || value < min || value > max)
+      throw Error("Invalid setting");
   const valid = (l: Link) =>
     typeof l.title === "string" &&
     l.title.trim() &&
@@ -120,3 +143,6 @@ export function readBackup(raw: string): typeof defaults {
     throw Error();
   return obj;
 }
+
+export type Config = typeof defaults;
+export type Patch = (update: Partial<Config>) => void;
