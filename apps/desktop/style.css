@@ -1115,17 +1115,12 @@
   }
 }
 @media (min-width: 780px) and (max-height: 640px) {
-  .widgets:has(.ledger-card) {
+  .widgets:has(.ledger-card, .copy-widget) {
     flex-direction: row;
     flex-wrap: wrap;
   }
 }
 
-.profile-avatar {
-  border-radius: 50%;
-  object-fit: cover;
-  flex: none;
-}
 .row.profile-row {
   justify-content: flex-start;
   gap: 10px;
@@ -1135,4 +1130,20 @@
 .profile-row > svg {
   margin-left: auto;
   flex: none;
+}
+
+.widgets:has(.copy-widget) {
+  max-height: calc(100dvh - 195px);
+  max-width: calc(100vw - 32px);
+  overflow: auto;
+  padding: 4px;
+}
+.widgets:has(.copy-widget) > * {
+  flex-shrink: 0;
+}
+.tile.copy-widget {
+  border: 0;
+  height: 219px;
+  display: block;
+  background: var(--ui-surface);
 }

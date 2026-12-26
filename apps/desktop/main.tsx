@@ -1,3 +1,4 @@
+import { Avatar, Button } from "../../packages/ui/core";
 import { useLandscape } from "./wallpaper";
 import { useIdentity, backup, useDesktop, type Profile } from "./identity";
 import { ShortcutIcon } from "./ShortcutIcon";
@@ -194,22 +195,6 @@ function Root() {
   const profile = useIdentity();
   return <App key={profile?.id || "guest"} profile={profile} />;
 }
-function Avatar({ profile }: { profile: Profile | null }) {
-  return (
-    <img
-      className="profile-avatar"
-      src={profile?.avatar || "/bills.svg"}
-      width="23"
-      height="23"
-      alt=""
-      referrerPolicy="no-referrer"
-      onError={(e) => {
-        if (e.currentTarget.getAttribute("src") !== "/bills.svg")
-          e.currentTarget.src = "/bills.svg";
-      }}
-    />
-  );
-}
 function App({ profile }: { profile: Profile | null }) {
   function openBill(intent: Intent) {
     show("");
@@ -246,7 +231,8 @@ function App({ profile }: { profile: Profile | null }) {
     if (!profile) return;
     try {
       const { version, payload } = await backup(profile.id);
-      if (!upload && !payload) return notify("当前账户没有云端备份");
+      if (!upload && (!payload || payload === "null"))
+        return notify("当前账户没有云端备份");
       const next = upload ? null : readBackup(payload!);
       ask({
         title: upload
@@ -375,7 +361,7 @@ function App({ profile }: { profile: Profile | null }) {
           title={profile?.alias || "登录三块"}
           onClick={() => openBill({ page: "account" })}
         >
-          <Avatar profile={profile} />
+          <Avatar src={profile?.avatar} size={23} />
           <span>{profile?.alias || "登录三块"}</span>
         </button>
         {syncState === "conflict" && (
@@ -425,6 +411,19 @@ function App({ profile }: { profile: Profile | null }) {
           }}
         >
           <Widgets d={d} settings={() => settings("天气")}>
+            {d.tools && d.copyWidget && (
+              <iframe
+                key={profile?.id || "guest"}
+                className="tile wide copy-widget"
+                title="Copy 常用语"
+                src={
+                  "https://copy.3kkk.cn/widget?theme=" +
+                  (d.night ? "dark" : "light")
+                }
+                allow="clipboard-write"
+                referrerPolicy="no-referrer"
+              />
+            )}
             {d.tools && d.subsWidget && (
               <SubscriptionSummary
                 status={status}
@@ -788,6 +787,7 @@ function App({ profile }: { profile: Profile | null }) {
                           ["工具", "subsBadge", "Dock 待处理提醒角标"],
                           ["工具", "subsSearch", "允许本地搜索订阅名称"],
                           ["工具", "subsAmounts", "桌面显示订阅金额"],
+                          ["小组件", "copyWidget", "显示 Copy 常用语"],
                           ["小组件", "subsWidget", "显示订阅摘要"],
                           ["小组件", "subsCalendar", "在日历中标记订阅"],
                           ["外观", "clock", "显示日期时间"],
@@ -803,7 +803,9 @@ function App({ profile }: { profile: Profile | null }) {
                           ([page, k]) =>
                             page === tab &&
                             (d.tools ||
-                              (!k.startsWith("subs") && k !== "pinSubs")),
+                              (!k.startsWith("subs") &&
+                                k !== "pinSubs" &&
+                                k !== "copyWidget")),
                         )
                         .map(([, k, title]) => (
                           <div className="row" key={k}>
@@ -819,12 +821,24 @@ function App({ profile }: { profile: Profile | null }) {
                         ))}
                       {tab === "工具" && !d.tools && (
                         <small>
-                          开启后可在顶部访问应用，并按需添加订阅小组件和 Dock
-                          入口。
+                          开启后可在「小组件」中添加 Copy 常用语和订阅摘要。
                         </small>
                       )}
                       {tab === "工具" && d.tools && (
                         <>
+                          <Button
+                            className="row"
+                            onClick={() =>
+                              window.open(
+                                "https://copy.3kkk.cn/",
+                                "_blank",
+                                "noopener,noreferrer",
+                              )
+                            }
+                          >
+                            打开 Copy 常用语
+                            <ChevronRight size={16} />
+                          </Button>
                           <button className="row" onClick={launch}>
                             <ToolIcon />
                             打开三块订阅
@@ -1061,7 +1075,7 @@ function App({ profile }: { profile: Profile | null }) {
                             className="row profile-row"
                             onClick={() => openBill({ page: "account" })}
                           >
-                            <Avatar profile={profile} />
+                            <Avatar src={profile?.avatar} size={23} />
                             账户中心 · {profile?.alias || "游客"}
                             <ChevronRight size={16} />
                           </button>

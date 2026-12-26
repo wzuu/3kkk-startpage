@@ -133,7 +133,8 @@ export function useDesktop(uid?: string) {
           update({ ...latest, version: result.version, dirty });
         } else if (result.payload) {
           const remote = {
-            config: readBackup(result.payload),
+            config:
+              result.payload === "null" ? defaults : readBackup(result.payload),
             version: result.version,
             dirty: false,
           };
@@ -155,7 +156,8 @@ export function useDesktop(uid?: string) {
             const res = await request("desktop", { uid, live: true });
             if (!live) return;
             const remote = {
-              config: readBackup(res.payload),
+              config:
+                res.payload === "null" ? defaults : readBackup(res.payload),
               version: res.version,
               dirty: false,
             };

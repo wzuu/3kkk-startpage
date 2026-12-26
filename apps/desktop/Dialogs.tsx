@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { Modal, Button } from "../../packages/ui/core";
+import { useEffect, useState } from "react";
 import { GlassButton } from "./ProgressiveGlass";
 type Question = {
   title: string;
@@ -10,10 +11,6 @@ type Question = {
 export function useDialogs() {
   const [question, ask] = useState<Question>();
   const [toast, setToast] = useState<{ message: string; undo?: () => void }>();
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (question) dialog.current?.showModal();
-  }, [question]);
   useEffect(() => {
     if (toast) {
       const t = setTimeout(() => setToast(undefined), 5000);
@@ -24,16 +21,14 @@ export function useDialogs() {
     setToast({ message, undo });
   }
   function dismiss() {
-    dialog.current?.close();
     ask(undefined);
   }
   const ui = (
     <>
       {question && (
-        <dialog
-          ref={dialog}
+        <Modal
           aria-label={question.title}
-          onCancel={dismiss}
+          dismiss={dismiss}
           className="panel confirm"
         >
           <form
@@ -60,9 +55,7 @@ export function useDialogs() {
               />
             )}
             <div className="actions">
-              <button type="button" onClick={dismiss}>
-                取消
-              </button>
+              <Button onClick={dismiss}>取消</Button>
               <GlassButton
                 material="tinted"
                 type="submit"
@@ -76,7 +69,7 @@ export function useDialogs() {
               </GlassButton>
             </div>
           </form>
-        </dialog>
+        </Modal>
       )}
       {toast && (
         <div className="notice" role="status">

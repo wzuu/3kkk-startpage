@@ -59,3 +59,9 @@ React 19 + Vite 的桌面浏览器起始页。推荐 Node.js 22.12+，运行 `np
 ## 首屏加载
 
 生产构建按窗口尺寸和像素密度选择标准或高清 WebP 壁纸。Dock 先渲染可用的原生控件，液态玻璃随后加载。登录、网络和图形增强不会阻塞本地快捷方式。运行 npm run build 和 python tests/startup.py 检查普通屏、高清屏和离线回退。
+
+## Copy 小组件和共享界面
+
+先在「设置 → 工具」启用站内工具，再在「小组件」启用 Copy 常用语。默认关闭时不加载 Copy。小组件由 copy.3kkk.cn/widget 提供，浏览器只允许该页面嵌入起始页并写入剪贴板。正文不经起始页存储。构建后运行 python tests/copy_widget.py 联调已发布的 Copy，设置 LIVE=1 可验证正式起始页。
+
+共享 React 组件和颜色、焦点、弹窗样式以 packages/ui/core 为源。将三个仓库置于同一父目录后运行 node packages/ui/sync.mjs 更新另两个仓库的 src/shared-ui，使用 --check 检查一致性。各站点可独立构建，无需运行时 CDN。

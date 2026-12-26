@@ -39,6 +39,7 @@ export const preferences = {
   vertical: false,
   sunday: false,
   tools: false,
+  copyWidget: false,
   pinSubs: false,
   subsBadge: false,
   subsCalendar: false,
