@@ -60,7 +60,7 @@ const RangeSlider = lazy(
 import { defaults, engines, address, readBackup, type Link } from "./data";
 import "./style.css";
 
-import { ToolIcon, ToolMenu } from "./ToolMenu";
+import { ToolIcon, ToolMenu, AssetIcon, launchAssets } from "./ToolMenu";
 import { Widgets, Cities, Clock } from "../../packages/widgets/Widgets";
 import { DockLinks } from "./DockLinks";
 import { useDialogs } from "./Dialogs";
@@ -411,6 +411,18 @@ function App({ profile }: { profile: Profile | null }) {
           }}
         >
           <Widgets d={d} settings={() => settings("天气")}>
+            {d.tools && d.assetWidget && (
+              <iframe
+                className="tile wide asset-widget"
+                key={"asset-" + (profile?.id || "guest")}
+                title="三块资产概览"
+                src={
+                  "https://asset.3kkk.cn/widget?theme=" +
+                  (d.night ? "dark" : "light")
+                }
+                referrerPolicy="no-referrer"
+              />
+            )}
             {d.tools && d.copyWidget && (
               <iframe
                 key={profile?.id || "guest"}
@@ -469,6 +481,11 @@ function App({ profile }: { profile: Profile | null }) {
                 patch({ groups });
               }}
             />
+            {d.tools && d.pinAsset && (
+              <Circle title="三块资产" click={launchAssets}>
+                <AssetIcon />
+              </Circle>
+            )}
             {d.tools && d.pinSubs && (
               <>
                 <span className="divider" />
@@ -783,6 +800,8 @@ function App({ profile }: { profile: Profile | null }) {
                           ["小组件", "weather", "显示天气"],
                           ["小组件", "sunday", "周日作为每周第一天"],
                           ["工具", "tools", "启用站内工具"],
+                          ["工具", "pinAsset", "将三块资产固定到 Dock"],
+                          ["小组件", "assetWidget", "显示资产与保修概览"],
                           ["工具", "pinSubs", "将三块订阅固定到 Dock"],
                           ["工具", "subsBadge", "Dock 待处理提醒角标"],
                           ["工具", "subsSearch", "允许本地搜索订阅名称"],
@@ -804,6 +823,8 @@ function App({ profile }: { profile: Profile | null }) {
                             page === tab &&
                             (d.tools ||
                               (!k.startsWith("subs") &&
+                                k !== "pinAsset" &&
+                                k !== "assetWidget" &&
                                 k !== "pinSubs" &&
                                 k !== "copyWidget")),
                         )
@@ -821,7 +842,8 @@ function App({ profile }: { profile: Profile | null }) {
                         ))}
                       {tab === "工具" && !d.tools && (
                         <small>
-                          开启后可在「小组件」中添加 Copy 常用语和订阅摘要。
+                          开启后可在「小组件」中添加资产概览、Copy
+                          常用语和订阅摘要。
                         </small>
                       )}
                       {tab === "工具" && d.tools && (
@@ -837,6 +859,11 @@ function App({ profile }: { profile: Profile | null }) {
                             }
                           >
                             打开 Copy 常用语
+                            <ChevronRight size={16} />
+                          </Button>
+                          <Button className="row" onClick={launchAssets}>
+                            <AssetIcon />
+                            打开三块资产
                             <ChevronRight size={16} />
                           </Button>
                           <button className="row" onClick={launch}>

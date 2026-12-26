@@ -1,5 +1,10 @@
 import { useState, useRef, useEffect } from "react";
 import { ChevronDown, Settings } from "lucide-react";
+export const launchAssets = () =>
+  window.open("https://asset.3kkk.cn/", "_blank", "noopener,noreferrer");
+export function AssetIcon() {
+  return <img className="subscription-icon" src="/asset.svg" alt="" />;
+}
 const subscription = { name: "三块订阅" };
 export function ToolIcon() {
   return <img className="subscription-icon" src="/bills.svg" alt="" />;
@@ -43,6 +48,15 @@ export function ToolMenu({
           >
             <ToolIcon />
             {subscription.name}
+          </button>
+          <button
+            onClick={() => {
+              set(false);
+              launchAssets();
+            }}
+          >
+            <AssetIcon />
+            三块资产
           </button>
           <button
             onClick={() => {

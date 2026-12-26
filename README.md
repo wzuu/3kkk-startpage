@@ -65,3 +65,7 @@ React 19 + Vite 的桌面浏览器起始页。推荐 Node.js 22.12+，运行 `np
 先在「设置 → 工具」启用站内工具，再在「小组件」启用 Copy 常用语。默认关闭时不加载 Copy。小组件由 copy.3kkk.cn/widget 提供，浏览器只允许该页面嵌入起始页并写入剪贴板。正文不经起始页存储。构建后运行 python tests/copy_widget.py 联调已发布的 Copy，设置 LIVE=1 可验证正式起始页。
 
 共享 React 组件和颜色、焦点、弹窗样式以 packages/ui/core 为源。将三个仓库置于同一父目录后运行 node packages/ui/sync.mjs 更新另两个仓库的 src/shared-ui，使用 --check 检查一致性。各站点可独立构建，无需运行时 CDN。
+
+### 三块资产
+
+启用站内工具后，通过顶部「应用」打开 asset.3kkk.cn，可分别固定到 Dock 或在小组件中打开资产与保修概览。两项默认关闭，概览只展示数量，不展示金额或票据。

@@ -120,7 +120,7 @@ def run(browser):
     account.get_by_text("设备管理").click()
     expect(account.locator("#devices")).to_contain_text("当前设备")
     account.get_by_text("数据与隐私").click()
-    expect(account.locator("#stores .row")).to_have_count(4)
+    expect(account.locator("#stores .row")).to_have_count(5)
     expect(account.locator("#stores")).to_contain_text("云端版本")
     with account.expect_download() as download:
         account.locator("#export").click()
