@@ -83,7 +83,7 @@ test("cookie and ticket go to different hosts and no credential enters URLs", as
     1,
   );
   assert.deepEqual(seen, [
-    "https://subs.3kkk.cn/api/widget-ticket",
+    "https://id.3kkk.cn/api/widget-ticket",
     "https://widgets.3kkk.cn/v1/widgets/summary?today=2026-12-25",
   ]);
 });

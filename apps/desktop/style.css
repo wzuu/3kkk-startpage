@@ -118,15 +118,48 @@
     border-radius: 48px;
     box-shadow: 0 3px 14px #03123429;
   }
+  .account-entry,
+  .theme-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    flex-shrink: 0;
+    height: 30px;
+    color: inherit;
+    font-weight: 550;
+    text-shadow: inherit;
+    cursor: pointer;
+  }
+  .account-entry span {
+    max-width: 125px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .theme-icon {
+    width: 30px;
+  }
+  .account-entry:hover,
+  .theme-icon:hover {
+    opacity: 0.72;
+  }
+  aside time {
+    white-space: pre;
+    letter-spacing: 0.2px;
+    margin-left: 3px;
+  }
   .segments {
+    padding: 2px !important;
     background: #0e224b59 !important;
     border: 1px solid #ffffff42;
     backdrop-filter: blur(20px);
   }
   .segments button {
     color: white !important;
-    padding-inline: 20px !important;
-    font-size: 13px !important;
+    padding-inline: 12px !important;
+    height: 23px !important;
+    font-size: 12px !important;
   }
   .dock {
     max-width: 100%;
@@ -297,20 +330,6 @@
     display: flex;
     align-items: center;
     gap: 12px;
-  }
-  .tools {
-    color: white !important;
-    border: 1px solid #ffffff40;
-    background: #ffffff12 !important;
-    border-radius: 99px;
-  }
-  .tools button {
-    width: 44px !important;
-    color: white !important;
-  }
-  .tools svg {
-    width: 19px !important;
-    height: 19px !important;
   }
   .panel,
   .popup {
@@ -514,17 +533,6 @@
   }
   aside {
     gap: 6px;
-  }
-  .tools {
-    height: 34px !important;
-  }
-  .tools button {
-    width: 37px !important;
-    height: 32px !important;
-  }
-  .tools svg {
-    width: 17px !important;
-    height: 17px !important;
   }
   .widgets {
     position: absolute;
@@ -771,15 +779,6 @@
   .subscription-icon {
     width: 24px;
     height: 24px;
-    border-radius: 25%;
-    background: linear-gradient(145deg, #ffdf77, #ffbd1e);
-    color: #281e06;
-    display: grid;
-    place-items: center;
-  }
-  .subscription-icon svg {
-    width: 65%;
-    height: 65%;
   }
   .tool-pin {
     position: relative;
@@ -1004,4 +1003,136 @@
 .ledger-card .ledger-refresh {
   font-size: 12px;
   color: var(--ui-muted);
+}
+.shortcut-face {
+  display: grid;
+  place-items: center;
+  border-radius: 26%;
+  flex: none;
+  color: #244676;
+  font: bold 24px/1 Arial;
+  box-shadow: inset 0 0 0 1px #0000000d;
+}
+.icon-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 6px;
+  font-size: 13px;
+  color: var(--ui-muted);
+}
+
+/* Narrow desktop windows and rotated monitors retain the same preferences. */
+@scope (html) {
+  @media (max-width: 960px), (orientation: portrait) {
+    .center {
+      max-width: calc(100vw - 32px);
+    }
+    .preferences .panel {
+      width: min(760px, 95vw);
+      grid-template-columns: 150px minmax(0, 1fr);
+    }
+    .preferences .content {
+      padding: 20px;
+    }
+    .widget-strip {
+      flex-wrap: wrap;
+      max-width: calc(100vw - 40px);
+    }
+    nav {
+      min-width: 0;
+      gap: 16px;
+    }
+    header {
+      gap: 16px;
+    }
+  }
+  @media (max-width: 600px) {
+    header {
+      left: 12px;
+      right: 12px;
+      gap: 10px;
+    }
+    .widgets {
+      left: 12px;
+    }
+    .widget-strip {
+      max-width: calc(100vw - 24px);
+    }
+    .wide {
+      max-width: calc(100vw - 24px);
+    }
+    .preferences .panel {
+      height: 90dvh;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+    }
+    .categories {
+      display: flex;
+      gap: 4px;
+      padding: 6px;
+    }
+    .categories h2 {
+      display: none;
+    }
+    .categories button {
+      width: auto;
+      white-space: nowrap;
+      padding: 0 10px;
+    }
+    .panel {
+      max-width: 95vw;
+    }
+    .dock {
+      gap: 6px;
+      padding: 9px;
+    }
+    aside time {
+      display: none;
+    }
+  }
+  @media (max-height: 640px) {
+    .preferences .panel {
+      min-height: 0;
+      height: 92dvh;
+    }
+    .widgets {
+      max-height: calc(100dvh - 210px);
+      overflow: auto;
+      max-width: calc(100vw - 32px);
+      padding: 4px;
+    }
+    .widget-strip,
+    .ledger-card {
+      flex-shrink: 0;
+    }
+    footer {
+      bottom: 10px;
+    }
+    .center {
+      gap: 5px;
+    }
+  }
+}
+@media (min-width: 780px) and (max-height: 640px) {
+  .widgets:has(.ledger-card) {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+.profile-avatar {
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+.row.profile-row {
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.profile-row > svg {
+  margin-left: auto;
+  flex: none;
 }

@@ -8,7 +8,7 @@ import subs from "../../3kkk-subs/cloudflare/index.js";
 
 const dist = resolve("dist");
 process.chdir("../3kkk-subs");
-const settings = { ...env(), DEV: false };
+const settings = { ...env(), DEV: false, GOOGLE_CLIENT_ID:"mock",GOOGLE_CLIENT_SECRET:"mock",GITHUB_CLIENT_ID:"mock",GITHUB_CLIENT_SECRET:"mock" };
 const binding = {
   SUBS: {
     fetch: (url, options) => subs.fetch(new Request(url, options), settings),
@@ -17,7 +17,7 @@ const binding = {
 async function serve(request) {
   const { hostname, pathname } = new URL(request.url);
   if (hostname === "widgets.3kkk.cn") return gateway.fetch(request, binding);
-  if (hostname === "subs.3kkk.cn") return subs.fetch(request, settings);
+  if (hostname === "id.3kkk.cn" || hostname === "subs.3kkk.cn") return subs.fetch(request, settings);
   if (hostname !== "3kkk.cn") return new Response(null, { status: 404 });
   const file = resolve(dist, pathname === "/" ? "index.html" : "." + pathname);
   if (!file.startsWith(dist + "/")) return new Response(null, { status: 404 });

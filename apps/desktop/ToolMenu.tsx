@@ -1,12 +1,8 @@
 import { useState, useRef, useEffect } from "react";
-import { ChevronDown, Layers, Settings } from "lucide-react";
+import { ChevronDown, Settings } from "lucide-react";
 const subscription = { name: "三块订阅" };
 export function ToolIcon() {
-  return (
-    <span className="subscription-icon">
-      <Layers aria-hidden />
-    </span>
-  );
+  return <img className="subscription-icon" src="/bills.svg" alt="" />;
 }
 export function ToolMenu({
   launch,

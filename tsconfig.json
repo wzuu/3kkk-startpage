@@ -6,6 +6,8 @@
     "jsx": "react-jsx",
     "strict": true,
     "allowJs": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "noImplicitAny": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,

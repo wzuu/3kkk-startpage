@@ -1,5 +1,20 @@
 import fs from "node:fs";
 import { createHash } from "node:crypto";
+import sharp from "sharp";
+
+// Generate both production sizes from the original, never from a prior build.
+const landscape = sharp("public/blue.webp");
+await Promise.all([
+  landscape
+    .clone()
+    .resize({ width: 1920, withoutEnlargement: true })
+    .webp({ quality: 90, effort: 5 })
+    .toFile("dist/blue.webp"),
+  landscape
+    .clone()
+    .webp({ quality: 89, effort: 5 })
+    .toFile("dist/blue-hd.webp"),
+]);
 const urls = fs
   .readdirSync("dist", { recursive: true })
   .filter(

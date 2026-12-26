@@ -27,7 +27,7 @@ export function useLedger(d: Config) {
   if (d.subsWidget) params.set("card", "1");
   if (d.subsWidget && d.subsAmounts) params.set("amounts", "1");
   if (d.subsSearch) params.set("search", "1");
-  const query = params.toString();
+  const query = d.tools ? params.toString() : "";
   useEffect(() => {
     if (!query) {
       set(undefined);
@@ -160,7 +160,7 @@ export function SubscriptionSummary({
             </>
           ) : (
             <>
-              <strong>在桌面查看续费提醒</strong>登录三块订阅后自动同步
+              <strong>在桌面查看续费提醒</strong>登录三块后自动同步
               <button
                 className="ledger-add"
                 onClick={() => open({ page: "account" })}

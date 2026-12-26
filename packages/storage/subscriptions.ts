@@ -17,7 +17,7 @@ export function subscriptionURL(intent: Intent) {
   if (intent.page === "detail" && intent.id != null)
     url.searchParams.set("bill", String(intent.id));
   if (intent.page === "alerts") url.hash = "/alerts";
-  if (intent.page === "account") url.hash = "/me";
+  if (intent.page === "account") return "https://id.3kkk.cn/login";
   return url.href;
 }
 export type Summary = {
@@ -47,7 +47,7 @@ export async function loadSummary(
     redirect: "error",
     referrerPolicy: "no-referrer",
   } as const;
-  const auth = await fetch(subsOrigin + "/api/widget-ticket", {
+  const auth = await fetch("https://id.3kkk.cn/api/widget-ticket", {
     ...options,
     method: "POST",
     credentials: "include",

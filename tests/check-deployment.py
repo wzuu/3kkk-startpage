@@ -37,13 +37,13 @@ if not args.pages_only:
     api = args.api_origin or "https://widgets.3kkk.cn"
     health = json.loads(check(api, "/v1/health", "application/json"))
     subs = "https://subs.3kkk.cn"
-    session = json.loads(check(subs, "/api/session", "application/json"))
+    session = json.loads(check("https://id.3kkk.cn", "/api/session", "application/json"))
     if health.get("ok") is not True or session["user"] is not None:
         raise RuntimeError("Unexpected health or guest session response")
     with urlopen(Request(args.site + "/subs/", headers={"User-Agent":"3kkk-release-check/1.0"}), timeout=20) as result:
         if result.url != subs + "/":
             raise RuntimeError("Legacy subscription path did not redirect")
-    request = Request(subs + "/api/widget-ticket", method="POST",
+    request = Request("https://id.3kkk.cn/api/widget-ticket", method="POST",
                       headers={"User-Agent":"3kkk-release-check/1.0","Origin":args.site})
     with urlopen(request, timeout=20) as result:
         assert result.headers["Access-Control-Allow-Origin"] == args.site

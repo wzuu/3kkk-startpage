@@ -38,10 +38,11 @@ export const preferences = {
   weatherWide: false,
   vertical: false,
   sunday: false,
-  pinSubs: true,
-  subsBadge: true,
-  subsCalendar: true,
-  subsWidget: true,
+  tools: false,
+  pinSubs: false,
+  subsBadge: false,
+  subsCalendar: false,
+  subsWidget: false,
   subsAmounts: false,
   subsSearch: false,
   widgetGap: 16,
@@ -56,13 +57,14 @@ export const preferences = {
   labels: true,
   zoom: true,
 };
+const sampleNav = [
+  link("博客", "www.cnblogs.com"),
+  link("次元档案", "bangumi.tv"),
+  link("学习", "developer.mozilla.org/zh-CN/"),
+  link("我的出行", "map.baidu.com"),
+];
 export const defaults = {
-  nav: [
-    link("博客", "www.cnblogs.com"),
-    link("次元档案", "bangumi.tv"),
-    link("学习", "developer.mozilla.org/zh-CN/"),
-    link("我的出行", "map.baidu.com"),
-  ],
+  nav: [] as Link[],
   groups: [
     { name: "常用", links: common },
     {
@@ -115,6 +117,25 @@ export function address(text: string) {
 export function readBackup(raw: string): typeof defaults {
   const saved = JSON.parse(raw);
   const obj = { ...preferences, ...saved };
+  if (!("tools" in saved)) {
+    if (JSON.stringify(saved.nav) === JSON.stringify(sampleNav)) obj.nav = [];
+    const wasDefault =
+      saved.pinSubs &&
+      saved.subsBadge &&
+      saved.subsCalendar &&
+      saved.subsWidget &&
+      !saved.subsSearch &&
+      !saved.subsAmounts;
+    if (wasDefault)
+      obj.pinSubs = obj.subsBadge = obj.subsCalendar = obj.subsWidget = false;
+    else
+      obj.tools = !!(
+        obj.pinSubs ||
+        obj.subsCalendar ||
+        obj.subsWidget ||
+        obj.subsSearch
+      );
+  }
   // v0.2 hid the navigation by default. Restore it once for the new menu bar.
   if (!("calendarWide" in saved) && saved.showNav === false) obj.showNav = true;
   for (const [value, min, max] of [

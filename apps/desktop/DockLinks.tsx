@@ -1,3 +1,4 @@
+import { ShortcutIcon } from "./ShortcutIcon";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -63,24 +64,7 @@ function Shortcut({
           height: d.size,
         }}
       >
-        {l.image || l.icon ? (
-          <img
-            draggable={false}
-            alt=""
-            src={l.image || "./icons/" + l.icon + ".svg"}
-            className={
-              l.image
-                ? "custom"
-                : ["github-icon", "openai-icon", "bilibili", "zhihu"].includes(
-                      l.icon!,
-                    )
-                  ? "invert"
-                  : ""
-            }
-          />
-        ) : (
-          l.title.slice(0, 1).toUpperCase()
-        )}
+        <ShortcutIcon link={l} size={d.size} />
       </a>
       {pos &&
         d.labels &&

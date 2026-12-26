@@ -77,7 +77,7 @@ test("v0.2 desktop upgrades without losing links, city or Dock preferences", () 
     delete saved[k];
   const upgraded = readBackup(JSON.stringify(saved));
   assert.equal(upgraded.showNav, true);
-  assert.equal(upgraded.pinSubs, true);
+  assert.equal(upgraded.pinSubs, false);
   assert.equal(upgraded.calendarWide, false);
   assert.equal(upgraded.widgetGap, 16);
   assert.equal(upgraded.city, "杭州");
@@ -97,4 +97,25 @@ test("desktop settings round-trip and reject unsupported widget intervals", () =
   assert.throws(() =>
     readBackup(JSON.stringify({ ...settings, widgetGap: -1 })),
   );
+});
+test("guest desktop starts with no top links or subscription requests", () => {
+  assert.deepEqual(defaults.nav, []);
+  for (const flag of [
+    "tools",
+    "pinSubs",
+    "subsCalendar",
+    "subsBadge",
+    "subsWidget",
+    "subsSearch",
+  ])
+    assert.equal(defaults[flag], false);
+  const legacy = {
+    ...defaults,
+    nav: [{ title: "Example", url: "https://example.org" }],
+    pinSubs: true,
+  };
+  delete legacy.tools;
+  const restored = readBackup(JSON.stringify(legacy));
+  assert.deepEqual(restored.nav, legacy.nav);
+  assert.equal(restored.tools, true);
 });

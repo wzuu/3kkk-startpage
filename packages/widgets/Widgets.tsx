@@ -137,7 +137,8 @@ export function Clock() {
   }, []);
   return (
     <time>
-      {now.getMonth() + 1}/{now.getDate()} 周{"日一二三四五六"[now.getDay()]}　
+      {now.getMonth() + 1}月{now.getDate()}日 周{"日一二三四五六"[now.getDay()]}
+      {"   "}
       {now.toTimeString().slice(0, 5)}
     </time>
   );

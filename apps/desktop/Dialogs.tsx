@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { GlassButton } from "../../packages/ui/liquid-glass/glass-button";
+import { GlassButton } from "./ProgressiveGlass";
 type Question = {
   title: string;
   message?: string;

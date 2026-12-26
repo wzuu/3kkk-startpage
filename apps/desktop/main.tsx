@@ -1,3 +1,7 @@
+import { useLandscape } from "./wallpaper";
+import { useIdentity, backup, useDesktop, type Profile } from "./identity";
+import { ShortcutIcon } from "./ShortcutIcon";
+import { appearance } from "./brands";
 import "../register";
 import { SubscriptionPin } from "./SubscriptionPin";
 import {
@@ -40,8 +44,7 @@ import {
   ArrowUp,
   ChevronRight,
 } from "lucide-react";
-import { GlassButton } from "../../packages/ui/liquid-glass/glass-button";
-import { GlassTabs } from "../../packages/ui/liquid-glass/glass-tabs";
+import { GlassButton, GlassTabs, ProgressiveGlass } from "./ProgressiveGlass";
 const GlassSearch = lazy(() =>
   import("../../packages/ui/liquid-glass/glass-search").then((m) => ({
     default: m.GlassSearch,
@@ -56,15 +59,10 @@ const RangeSlider = lazy(
 import { defaults, engines, address, readBackup, type Link } from "./data";
 import "./style.css";
 
-const key = "3kkk.v1";
 import { ToolIcon, ToolMenu } from "./ToolMenu";
 import { Widgets, Cities, Clock } from "../../packages/widgets/Widgets";
 import { DockLinks } from "./DockLinks";
 import { useDialogs } from "./Dialogs";
-import {
-  GlassButtonGroup,
-  GlassButtonGroupItem as Tool,
-} from "../../packages/ui/liquid-glass/glass-button-group";
 const categories = [
   ["外观", Palette],
   ["壁纸", Image],
@@ -192,21 +190,94 @@ function Finder({
     </section>
   );
 }
-function App() {
+function Root() {
+  const profile = useIdentity();
+  return <App key={profile?.id || "guest"} profile={profile} />;
+}
+function Avatar({ profile }: { profile: Profile | null }) {
+  return (
+    <img
+      className="profile-avatar"
+      src={profile?.avatar || "/bills.svg"}
+      width="23"
+      height="23"
+      alt=""
+      referrerPolicy="no-referrer"
+      onError={(e) => {
+        if (e.currentTarget.getAttribute("src") !== "/bills.svg")
+          e.currentTarget.src = "/bills.svg";
+      }}
+    />
+  );
+}
+function App({ profile }: { profile: Profile | null }) {
   function openBill(intent: Intent) {
     show("");
+    if (intent.page === "account") {
+      window.open(
+        "https://id.3kkk.cn/account",
+        "_blank",
+        "noopener,noreferrer",
+      );
+      return;
+    }
     window.open(subscriptionURL(intent), "_blank", "noopener,noreferrer");
   }
   const launch = () => openBill({ page: "calendar" });
-  const [d, save] = useState(() => {
-    try {
-      return readBackup(localStorage.getItem(key) || "");
-    } catch {
-      return defaults;
-    }
-  });
-  const { snapshot, status, refresh, setMonth } = useLedger(d);
   const { ask, notify, ui, question } = useDialogs();
+  const { d, save, syncState, resolveSync } = useDesktop(profile?.id);
+  const wallpaper = profile ? "wallpaper." + profile.id : "wallpaper";
+  const { snapshot, status, refresh, setMonth } = useLedger(d);
+  function importGuest() {
+    try {
+      const guest = readBackup(localStorage.getItem("3kkk.v1") || "");
+      ask({
+        title: "复制游客桌面到当前账户？",
+        message:
+          "本机游客的链接、分组和偏好（含天气位置）将替换当前账户桌面并同步。游客数据保留在本机。",
+        action: "复制",
+        accept: () => save(guest),
+      });
+    } catch {
+      notify("本机没有可导入的游客配置");
+    }
+  }
+  async function transfer(upload: boolean) {
+    if (!profile) return;
+    try {
+      const { version, payload } = await backup(profile.id);
+      if (!upload && !payload) return notify("当前账户没有云端备份");
+      const next = upload ? null : readBackup(payload!);
+      ask({
+        title: upload
+          ? "上传到「" + profile.alias + "」？"
+          : "从「" + profile.alias + "」恢复？",
+        message: upload
+          ? "链接、城市坐标和偏好设置将上传并覆盖云端备份，不含本地壁纸。"
+          : "此浏览器的链接和设置将被覆盖。",
+        action: upload ? "上传" : "恢复",
+        accept: async () => {
+          if (next) {
+            save(next);
+            notify("已恢复云端备份");
+            return;
+          }
+          try {
+            await backup(profile.id, { version, payload: JSON.stringify(d) });
+            notify("已上传云端备份");
+          } catch (e) {
+            notify(
+              e instanceof Error && e.message === "409"
+                ? "其他设备已更新备份，请重试"
+                : "上传失败，请检查登录状态和备份大小",
+            );
+          }
+        },
+      });
+    } catch {
+      notify("无法读取云端备份");
+    }
+  }
   const [tab, select] = useState("外观");
   function settings(page: string) {
     select(page);
@@ -215,6 +286,7 @@ function App() {
   const [panel, show] = useState("");
   const [edit, setEdit] = useState({ nav: false, index: -1, back: "" });
   const [photo, setPhoto] = useState("");
+  const [draft, setDraft] = useState({ title: "", url: "" });
   const [iconData, setIconData] = useState<string>();
   const [error, warn] = useState("");
 
@@ -223,8 +295,12 @@ function App() {
   const groups = structuredClone(d.groups);
   const nav = d.nav.slice();
   const list = edit.nav ? nav : groups[d.active].links;
+  const preview = { ...draft, image: iconData };
+  const brand = appearance(preview);
   function editor(index = -1, nav = false) {
-    setIconData(undefined);
+    const original = (nav ? d.nav : d.groups[d.active].links)[index];
+    setDraft({ title: original?.title ?? "", url: original?.url ?? "" });
+    setIconData(original?.image);
     setEdit({ index, nav, back: panel });
     warn("");
     show("编辑");
@@ -233,22 +309,26 @@ function App() {
     show(panel === "编辑" ? edit.back : "");
     warn("");
   }
+  const needsPhoto =
+    d.wall === "本地图片" || (panel === "设置" && tab === "壁纸");
   useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(d));
-    } catch {
-      notify("无法保存，请检查浏览器存储空间");
-    }
-  }, [d]);
-  useEffect(() => {
-    let src = "";
-    get<Blob>("wallpaper")
+    if (!needsPhoto || photo) return;
+    let active = true;
+    get<Blob>(wallpaper)
       .then((file) => {
-        if (file) setPhoto((src = URL.createObjectURL(file)));
+        if (active && file) setPhoto(URL.createObjectURL(file));
       })
       .catch(() => {});
-    return () => URL.revokeObjectURL(src);
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [needsPhoto, wallpaper, photo]);
+  useEffect(
+    () => () => {
+      if (photo) URL.revokeObjectURL(photo);
+    },
+    [photo],
+  );
   useEffect(() => {
     function keys(e: KeyboardEvent) {
       if (question) return;
@@ -264,7 +344,7 @@ function App() {
   });
   const target = d.newTab ? "_blank" : "_self";
   const walls: Record<string, string> = {
-    山湖: "url(./blue.webp)",
+    山湖: useLandscape(),
     极光: "radial-gradient(ellipse at 25% 100%,#04b9ab,transparent 67%),linear-gradient(135deg,#141734,#423480)",
     暮色: "linear-gradient(165deg,#28285b,#b47594 66%,#f6b686)",
     深蓝: "linear-gradient(135deg,#183866,#051536)",
@@ -289,7 +369,19 @@ function App() {
         }}
       />
       <header inert={!!panel}>
-        {d.showNav && (
+        <button
+          className="account-entry"
+          aria-label={profile ? "账户中心" : "登录三块"}
+          title={profile?.alias || "登录三块"}
+          onClick={() => openBill({ page: "account" })}
+        >
+          <Avatar profile={profile} />
+          <span>{profile?.alias || "登录三块"}</span>
+        </button>
+        {syncState === "conflict" && (
+          <button onClick={() => settings("数据")}>处理同步冲突</button>
+        )}
+        {d.showNav && d.nav.length > 0 && (
           <nav>
             {d.nav.map((l, i) => (
               <a
@@ -307,22 +399,18 @@ function App() {
             ))}
           </nav>
         )}
-        <ToolMenu launch={launch} manage={() => settings("工具")} />
+        {d.tools && (
+          <ToolMenu launch={launch} manage={() => settings("工具")} />
+        )}
         <aside>
-          <GlassButtonGroup aria-label="桌面工具" className="tools">
-            <Tool aria-label="壁纸" onClick={() => settings("壁纸")}>
-              <Image />
-            </Tool>
-            <Tool aria-label="搜索" onClick={() => show("搜索")}>
-              <Search />
-            </Tool>
-            <Tool
-              aria-label={d.night ? "日间模式" : "夜间模式"}
-              onClick={() => patch({ night: !d.night })}
-            >
-              {d.night ? <Sun /> : <Moon />}
-            </Tool>
-          </GlassButtonGroup>
+          <button
+            className="theme-icon"
+            aria-label={d.night ? "日间模式" : "夜间模式"}
+            title={d.night ? "日间模式" : "夜间模式"}
+            onClick={() => patch({ night: !d.night })}
+          >
+            {d.night ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
           {d.clock && <Clock />}
         </aside>
       </header>
@@ -332,12 +420,12 @@ function App() {
             snapshot,
             open: openBill,
             amounts: d.subsAmounts,
-            calendar: d.subsCalendar,
+            calendar: d.tools && d.subsCalendar,
             setMonth,
           }}
         >
           <Widgets d={d} settings={() => settings("天气")}>
-            {d.subsWidget && (
+            {d.tools && d.subsWidget && (
               <SubscriptionSummary
                 status={status}
                 refresh={refresh}
@@ -382,7 +470,7 @@ function App() {
                 patch({ groups });
               }}
             />
-            {d.pinSubs && (
+            {d.tools && d.pinSubs && (
               <>
                 <span className="divider" />
                 <SubscriptionPin
@@ -395,6 +483,9 @@ function App() {
               </>
             )}
             <span className="divider" />
+            <Circle title="搜索" click={() => show("搜索")}>
+              <Search />
+            </Circle>
             <Circle title="添加快捷方式" click={() => editor()}>
               <Plus />
             </Circle>
@@ -414,7 +505,7 @@ function App() {
           >
             {panel === "搜索" ? (
               <Finder
-                bills={d.subsSearch ? (snapshot?.bills ?? []) : []}
+                bills={d.tools && d.subsSearch ? (snapshot?.bills ?? []) : []}
                 viewBill={(id) => openBill({ page: "detail", id })}
                 links={Array.from(
                   new Map(
@@ -470,7 +561,10 @@ function App() {
                           new URL(old.url).hostname === new URL(url).hostname
                             ? { ...old, title, url }
                             : { title, url };
-                        if (iconData !== undefined) link.image = iconData;
+                        if (!edit.nav) {
+                          if (iconData) link.image = iconData;
+                          else delete link.image;
+                        }
                         const dest = Number(form.get("group"));
                         if (edit.index >= 0) list.splice(edit.index, 1);
                         if (!edit.nav && dest !== d.active)
@@ -493,7 +587,10 @@ function App() {
                           name="title"
                           required
                           maxLength={40}
-                          defaultValue={list[edit.index]?.title}
+                          value={draft.title}
+                          onChange={(e) =>
+                            setDraft({ ...draft, title: e.target.value })
+                          }
                         />
                       </label>
                       <label>
@@ -502,7 +599,10 @@ function App() {
                           name="url"
                           required
                           placeholder="https://example.com"
-                          defaultValue={list[edit.index]?.url}
+                          value={draft.url}
+                          onChange={(e) =>
+                            setDraft({ ...draft, url: e.target.value })
+                          }
                         />
                       </label>
                       {!edit.nav && (
@@ -518,42 +618,54 @@ function App() {
                         </label>
                       )}
                       {!edit.nav && (
-                        <div className="row">
-                          <label className="cursor-pointer">
-                            {iconData ? "已选择图标 · 更换" : "上传自定义图标"}
-                            <input
-                              hidden
-                              type="file"
-                              accept="image/png,image/jpeg,image/webp"
-                              onChange={async (e) => {
-                                const file = e.target.files?.[0];
-                                if (!file) return;
-                                try {
-                                  const image = await createImageBitmap(file);
-                                  const canvas =
-                                    document.createElement("canvas");
-                                  canvas.width = canvas.height = 96;
-                                  canvas
-                                    .getContext("2d")!
-                                    .drawImage(image, 0, 0, 96, 96);
-                                  image.close();
-                                  setIconData(canvas.toDataURL());
-                                  warn("");
-                                } catch {
-                                  warn("图片读取失败");
-                                }
-                              }}
-                            />
-                          </label>
-                          {(iconData ?? list[edit.index]?.image) && (
-                            <button
-                              type="button"
-                              onClick={() => setIconData("")}
-                            >
-                              恢复默认图标
-                            </button>
-                          )}
-                        </div>
+                        <>
+                          <div className="icon-preview" aria-live="polite">
+                            <ShortcutIcon link={preview} size={46} />
+                            {iconData
+                              ? "自定义图标"
+                              : brand.icon || brand.glyph
+                                ? "自动匹配 · " + brand.label
+                                : "未匹配时使用首字母"}
+                          </div>
+                          <div className="row">
+                            <label className="cursor-pointer">
+                              {iconData
+                                ? "已选择图标 · 更换"
+                                : "上传自定义图标"}
+                              <input
+                                hidden
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  try {
+                                    const image = await createImageBitmap(file);
+                                    const canvas =
+                                      document.createElement("canvas");
+                                    canvas.width = canvas.height = 96;
+                                    canvas
+                                      .getContext("2d")!
+                                      .drawImage(image, 0, 0, 96, 96);
+                                    image.close();
+                                    setIconData(canvas.toDataURL());
+                                    warn("");
+                                  } catch {
+                                    warn("图片读取失败");
+                                  }
+                                }}
+                              />
+                            </label>
+                            {(iconData ?? list[edit.index]?.image) && (
+                              <button
+                                type="button"
+                                onClick={() => setIconData("")}
+                              >
+                                恢复自动匹配
+                              </button>
+                            )}
+                          </div>
+                        </>
                       )}
                       <p>{error}</p>
                       <div className="actions">
@@ -628,8 +740,7 @@ function App() {
                             const file = e.target.files?.[0];
                             if (!file) return;
                             try {
-                              await set("wallpaper", file);
-                              URL.revokeObjectURL(photo);
+                              await set(wallpaper, file);
                               setPhoto(URL.createObjectURL(file));
                               patch({ wall: "本地图片" });
                             } catch {
@@ -672,6 +783,7 @@ function App() {
                           ["小组件", "date", "显示日历"],
                           ["小组件", "weather", "显示天气"],
                           ["小组件", "sunday", "周日作为每周第一天"],
+                          ["工具", "tools", "启用站内工具"],
                           ["工具", "pinSubs", "将三块订阅固定到 Dock"],
                           ["工具", "subsBadge", "Dock 待处理提醒角标"],
                           ["工具", "subsSearch", "允许本地搜索订阅名称"],
@@ -687,7 +799,12 @@ function App() {
                           ["Dock", "zoom", "悬停放大图标"],
                         ] as const
                       )
-                        .filter(([page]) => page === tab)
+                        .filter(
+                          ([page, k]) =>
+                            page === tab &&
+                            (d.tools ||
+                              (!k.startsWith("subs") && k !== "pinSubs")),
+                        )
                         .map(([, k, title]) => (
                           <div className="row" key={k}>
                             <Switch
@@ -700,21 +817,21 @@ function App() {
                             />
                           </div>
                         ))}
-                      {tab === "工具" && (
+                      {tab === "工具" && !d.tools && (
+                        <small>
+                          开启后可在顶部访问应用，并按需添加订阅小组件和 Dock
+                          入口。
+                        </small>
+                      )}
+                      {tab === "工具" && d.tools && (
                         <>
                           <button className="row" onClick={launch}>
                             <ToolIcon />
                             打开三块订阅
                             <ChevronRight size={16} />
                           </button>
-                          <button
-                            className="row"
-                            onClick={() => openBill({ page: "account" })}
-                          >
-                            订阅账户与同步 ↗
-                          </button>
                           <small>
-                            在订阅站登录后，桌面只读取所选摘要。游客账本仅保存在订阅站。隐藏金额时仍会显示名称和日期。摘要合计按美元估算。
+                            开启订阅组件后，桌面只读取所选摘要。游客账本仅保存在订阅站。隐藏金额时仍会显示名称和日期。摘要合计按美元估算。
                           </small>
                         </>
                       )}
@@ -794,6 +911,40 @@ function App() {
                             />
                           </div>
                         ))}
+                      {tab === "Dock" && (
+                        <button
+                          className="row"
+                          onClick={() =>
+                            ask({
+                              title: "恢复 Dock 默认设置？",
+                              message:
+                                "重置悬停效果、通透程度、背景模糊、图标大小和间距。保留快捷方式、分组和排序。",
+                              action: "恢复",
+                              accept: () => {
+                                const {
+                                  labels,
+                                  zoom,
+                                  transparency,
+                                  dockBlur,
+                                  size,
+                                  gap,
+                                } = defaults;
+                                patch({
+                                  labels,
+                                  zoom,
+                                  transparency,
+                                  dockBlur,
+                                  size,
+                                  gap,
+                                });
+                                notify("已恢复 Dock 默认设置");
+                              },
+                            })
+                          }
+                        >
+                          恢复默认
+                        </button>
+                      )}
                       {tab === "分组" && (
                         <>
                           {groups.map((g, i) => (
@@ -906,6 +1057,77 @@ function App() {
                       )}
                       {tab === "数据" && (
                         <>
+                          <button
+                            className="row profile-row"
+                            onClick={() => openBill({ page: "account" })}
+                          >
+                            <Avatar profile={profile} />
+                            账户中心 · {profile?.alias || "游客"}
+                            <ChevronRight size={16} />
+                          </button>
+                          <small>
+                            {profile
+                              ? syncState === "conflict"
+                                ? "另一台设备已修改桌面。请选择要保留的版本。"
+                                : syncState === "offline"
+                                  ? "同步暂停，修改已缓存。请检查网络和备份大小。"
+                                  : syncState === "storage"
+                                    ? "本机存储已满，请导出备份。"
+                                    : syncState === "pending"
+                                      ? "同步中…"
+                                      : "链接、分组和设置随账户同步。本地壁纸仅保存在本机。"
+                              : "游客设置仅保存在此浏览器，登录后使用独立的账户桌面。"}
+                          </small>
+                          {syncState === "conflict" && (
+                            <>
+                              {[true, false].map((local) => (
+                                <button
+                                  className="row"
+                                  key={String(local)}
+                                  onClick={() =>
+                                    ask({
+                                      title: local
+                                        ? "保留本机修改？"
+                                        : "使用云端版本？",
+                                      message: local
+                                        ? "将覆盖云端配置。"
+                                        : "将替换本机未同步的修改。",
+                                      action: "确认",
+                                      accept: () => resolveSync(local),
+                                    })
+                                  }
+                                >
+                                  {local ? "保留本机修改" : "使用云端版本"}
+                                </button>
+                              ))}
+                            </>
+                          )}
+                          {profile ? (
+                            <>
+                              <button className="row" onClick={importGuest}>
+                                从本机游客桌面导入
+                              </button>
+                              <button
+                                className="row"
+                                onClick={() => transfer(true)}
+                              >
+                                保存云端备份
+                              </button>
+                              <button
+                                className="row"
+                                onClick={() => transfer(false)}
+                              >
+                                恢复云端备份
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              className="row"
+                              onClick={() => openBill({ page: "account" })}
+                            >
+                              登录三块以同步桌面
+                            </button>
+                          )}
                           <a
                             className="row"
                             href={
@@ -969,8 +1191,33 @@ function App() {
                       )}
                       {tab === "关于" && (
                         <>
-                          <b>三块 · 个人起始页 0.5</b>
-                          <small>本地保存 · Liquid Glass UI · Open-Meteo</small>
+                          <b>三块 · 个人起始页</b>
+                          <p>
+                            把常用网站分组放进
+                            Dock，打开浏览器就能看到日程、天气和即将到期的订阅。
+                          </p>
+                          <h3>快捷操作</h3>
+                          <p>
+                            按 / 或 Ctrl / ⌘ + K
+                            搜索。拖动图标调整顺序，右键编辑快捷方式。
+                          </p>
+                          <h3>数据与账户</h3>
+                          <p>
+                            游客桌面保存在当前浏览器。登录三块后，快捷方式和偏好随账户同步，本地壁纸留在这台设备上。
+                          </p>
+                          <h3>小组件</h3>
+                          <p>
+                            天气数据来自{" "}
+                            <a
+                              href="https://open-meteo.com/"
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              Open-Meteo
+                            </a>
+                            。在「工具」中启用三块订阅后，可将续费提醒显示在日历和
+                            Dock 上。
+                          </p>
                         </>
                       )}
                     </>
@@ -985,4 +1232,8 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <ProgressiveGlass>
+    <Root />
+  </ProgressiveGlass>,
+);
